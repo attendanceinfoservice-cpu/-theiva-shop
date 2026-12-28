@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Theiva Attendance" />
-  <title>Theiva Shop Attendance v11 — Audited Kiosk Green Tick, 5s Auto-Next &amp; Anti-Spam Voice PWA</title>
-  <!-- PWA_MANIFEST_TAG -->
+  <title>Theiva Shop Attendance v13 — Clean Auto-Reset Kiosk &amp; Hardened Camera Capture PWA</title>
+  <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -35,7 +35,7 @@
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     body.shop-bg {
-      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.56) 100%), url("__BG_URL__");
+      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.56) 100%), url("./bg-shop.jpg");
       background-size: cover;
       background-position: center center;
       background-attachment: fixed;
@@ -60,7 +60,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v11</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v13</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-indigo-200">
             <span id="liveClock" class="font-mono font-semibold text-amber-300">--:--:--</span>
@@ -1716,13 +1716,19 @@
 
     function captureSelfieThumbnail() {
       const video = document.getElementById("kioskVideo");
-      if (!state.cameraStream || video.classList.contains("hidden") || !video.videoWidth) return null;
+      if (!state.cameraStream || video.classList.contains("hidden") || !video.videoWidth || !video.videoHeight) return null;
       const canvas = document.getElementById("kioskCanvas");
-      canvas.width = 120;
-      canvas.height = 90;
+      const size = 120;
+      canvas.width = size;
+      canvas.height = size;
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, 120, 90);
-      return canvas.toDataURL("image/jpeg", 0.55);
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const side = Math.min(vw, vh);
+      const sx = Math.floor((vw - side) / 2);
+      const sy = Math.floor((vh - side) / 2);
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
+      return canvas.toDataURL("image/jpeg", 0.6);
     }
 
     async function recordFacePunch(worker) {
@@ -1877,17 +1883,30 @@
       lucide.createIcons();
     }
 
+    function resetFeedbackBanner() {
+      const banner = document.getElementById("punchFeedbackBanner");
+      const iconBox = document.getElementById("feedbackIconBox");
+      if (!banner || !iconBox) return;
+      document.getElementById("feedbackTitle").textContent = "Ready for Face Scan";
+      document.getElementById("feedbackSubtitle").textContent = "Look directly into the front camera";
+      document.getElementById("feedbackTime").textContent = "";
+      banner.className = "p-4 bg-slate-800 text-slate-200 border-t border-slate-700 min-h-[76px] flex items-center justify-between gap-3 transition";
+      iconBox.className = "w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center shrink-0";
+      iconBox.innerHTML = '<i data-lucide="clock" class="w-5 h-5 text-indigo-300"></i>';
+      lucide.createIcons();
+    }
+
     function triggerOneTimeKioskWarn(warnKey, badgeText, titleName, subtitleText, spokenText, nowMs) {
-      // Suppress repeated voice & beep while the same person stays in front of the camera
+      // Suppress repeated voice, beep & banner while the same person stays in front of the camera
       if (state.lastWarnKey === warnKey) {
         return;
       }
       state.lastWarnKey = warnKey;
       const lastSpoken = state.warnSpokenAt[warnKey] || 0;
       const shouldSpeak = (nowMs - lastSpoken) >= 60000;
-      updateFeedback(false, `${titleName} — ${badgeText}`, subtitleText, formatTime12(nowMs));
       if (shouldSpeak) {
         state.warnSpokenAt[warnKey] = nowMs;
+        updateFeedback(false, `${titleName} — ${badgeText}`, subtitleText, formatTime12(nowMs));
         playBeep(false);
         speakEnglish(spokenText);
         state.scanPausedUntil = Date.now() + 3000;
@@ -1895,7 +1914,7 @@
       }
     }
 
-    function hideKioskResultOverlay() {
+    function hideKioskResultOverlay(resetBanner = false) {
       if (state.kioskOverlayTimer) {
         clearTimeout(state.kioskOverlayTimer);
         state.kioskOverlayTimer = null;
@@ -1909,6 +1928,9 @@
       const pill = document.getElementById("aiStatusPill");
       if (pill && state.faceScanTimer) {
         pill.textContent = "Face AI Active";
+      }
+      if (resetBanner) {
+        resetFeedbackBanner();
       }
     }
 
@@ -1960,7 +1982,7 @@
       }, 1000);
 
       state.kioskOverlayTimer = setTimeout(() => {
-        hideKioskResultOverlay();
+        hideKioskResultOverlay(true);
         if (type === "success") {
           const logEl = document.getElementById("faceScanLog");
           if (logEl) logEl.textContent = "Ready! Next worker can stand in front of the camera now.";
@@ -2169,17 +2191,24 @@
     // ==================== 8. CAMERA & FACE AI ====================
     async function startKioskCamera() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 } },
-          audio: false
-        });
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 } },
+            audio: false
+          });
+        } catch (firstErr) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
         state.cameraStream = stream;
         const video = document.getElementById("kioskVideo");
         video.srcObject = stream;
         video.classList.remove("hidden");
+        await video.play().catch(() => {});
         document.getElementById("cameraPlaceholder").classList.add("hidden");
         document.getElementById("btnStopFaceScan").classList.remove("hidden");
         document.getElementById("faceGuideOverlay").classList.remove("hidden");
+        resetFeedbackBanner();
         return true;
       } catch (err) {
         showToast("Camera permission denied or unavailable.");
@@ -2201,6 +2230,9 @@
       document.getElementById("btnStopFaceScan").classList.add("hidden");
       document.getElementById("faceGuideOverlay").classList.add("hidden");
       document.getElementById("aiStatusPill").classList.add("hidden");
+      resetFeedbackBanner();
+      const logEl = document.getElementById("faceScanLog");
+      if (logEl) logEl.textContent = "Camera stopped. Tap Start Face Scanner to begin Face AI attendance.";
     }
 
     async function ensureFaceApiLoaded() {
@@ -3512,7 +3544,7 @@
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v11",
+          version: "v13",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
@@ -3571,40 +3603,54 @@
             state.enrollStream.getTracks().forEach((t) => t.stop());
             state.enrollStream = null;
           }
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 320, height: 240 }, audio: false });
+          let stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 } },
+              audio: false
+            });
+          } catch (firstErr) {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
           state.enrollStream = stream;
           const v = document.getElementById("enrollVideo");
           v.srcObject = stream;
           v.classList.remove("hidden");
+          await v.play().catch(() => {});
           document.getElementById("btnCaptureFace").classList.remove("hidden");
         } catch (e) {
           showToast("Unable to open camera.");
         }
       });
 
-      document.getElementById("btnCaptureFace").addEventListener("click", async () => {
+      document.getElementById("btnCaptureFace").addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        if (btn.disabled) return;
         const v = document.getElementById("enrollVideo");
-        if (!v || v.readyState < 2) {
+        if (!v || v.readyState < 2 || !v.videoWidth) {
           document.getElementById("wFaceStatus").textContent = "Camera starting — wait 1 sec & tap Capture again";
           return;
         }
-        const ok = await ensureFaceApiLoaded();
-        if (!ok) return;
-        document.getElementById("wFaceStatus").textContent = "Scanning face...";
+        btn.disabled = true;
         try {
+          const ok = await ensureFaceApiLoaded();
+          if (!ok) return;
+          document.getElementById("wFaceStatus").textContent = "Scanning face...";
           const det = await faceapi
             .detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
             .withFaceLandmarks(true)
             .withFaceDescriptor();
           if (!det) {
-            document.getElementById("wFaceStatus").textContent = "No face detected — try again";
+            document.getElementById("wFaceStatus").textContent = "No face detected — look straight & try again";
             return;
           }
           state.pendingFaceDescriptor = Array.from(det.descriptor);
           document.getElementById("wFaceStatus").textContent = "Face AI Enrolled ✓";
           showToast("Face captured successfully!");
-        } catch (e) {
+        } catch (err) {
           document.getElementById("wFaceStatus").textContent = "Error — please retry";
+        } finally {
+          btn.disabled = false;
         }
       });
 
