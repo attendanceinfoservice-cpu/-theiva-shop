@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Theiva Attendance" />
-  <title>Theiva Shop Attendance v26 — Customer-Ready Production Release PWA</title>
+  <title>Theiva Shop Attendance v27 — Customer-Ready Production Release PWA</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -60,7 +60,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v26</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v27</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-indigo-200">
             <span id="liveClock" class="font-mono font-semibold text-amber-300">--:--:--</span>
@@ -2602,6 +2602,8 @@
       state.scanPausedUntil = 0;
       state.lastWarnKey = null;
       state.noFaceFrames = 0;
+      const fastDetectorOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.45 });
+      const workerById = new Map(state.workers.map((w) => [w.id, w]));
       state.faceScanTimer = setInterval(async () => {
         if (state.isScanningFrame || state.isPunching) return;
         if (Date.now() < state.scanPausedUntil) return;
@@ -2610,30 +2612,30 @@
         state.isScanningFrame = true;
         try {
           const det = await faceapi
-            .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+            .detectSingleFace(video, fastDetectorOpts)
             .withFaceLandmarks(true)
             .withFaceDescriptor();
           if (det) {
             const match = matcher.findBestMatch(det.descriptor);
             if (match.label !== "unknown") {
               state.noFaceFrames = 0;
-              const worker = state.workers.find((w) => w.id === match.label);
+              const worker = workerById.get(match.label);
               if (worker) {
                 await recordFacePunch(worker);
               }
             } else {
               state.noFaceFrames += 1;
-              if (state.noFaceFrames >= 2) state.lastWarnKey = null;
+              if (state.noFaceFrames >= 4) state.lastWarnKey = null;
             }
           } else {
             state.noFaceFrames += 1;
-            if (state.noFaceFrames >= 2) state.lastWarnKey = null;
+            if (state.noFaceFrames >= 4) state.lastWarnKey = null;
           }
         } catch (e) {
         } finally {
           state.isScanningFrame = false;
         }
-      }, 1000);
+      }, 280);
     }
 
     function stopFaceScanLoop(invalidateToken = true) {
@@ -4244,7 +4246,7 @@
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v26",
+          version: "v27",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
@@ -4556,6 +4558,11 @@
       state.isKioskLockedUrl = params.get("mode") === "kiosk";
       loadLocalCache();
       setupPwa();
+      setTimeout(() => {
+        if (!state.faceApiLoaded && navigator.onLine && state.activeView === "viewKiosk") {
+          ensureFaceApiLoaded().catch(() => {});
+        }
+      }, 1500);
       attachListeners();
       startClock();
       renderAll();
