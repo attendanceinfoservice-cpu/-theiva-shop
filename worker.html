@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Theiva Staff Ledger" />
+  <title>Theiva Textile Shop — Staff Attendance &amp; Salary Ledger</title>
+  <link rel="manifest" href="./manifest-worker.json" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.shop-bg {
+      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.48) 0%, rgba(15, 23, 42, 0.65) 100%), url("./bg-shop.jpg");
+      background-size: cover;
+      background-position: center center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+    }
+    .glass-card {
+      background-color: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body class="shop-bg bg-slate-900 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-indigo-950/95 backdrop-blur-md text-white sticky top-0 z-30 shadow-md border-b border-white/10">
+    <div class="max-w-3xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/25 border border-emerald-400/40 flex items-center justify-center shrink-0">
+          <i data-lucide="book-open-check" class="w-5 h-5 text-emerald-300"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 id="wShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-700/80 text-emerald-100 text-[10px] font-bold shrink-0">Staff</span>
+          </div>
+          <p class="text-[11px] text-indigo-200 truncate">Attendance &amp; Salary Ledger</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnWorkerInstallPwa" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition flex items-center gap-1 shadow-sm">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Install App</span>
+        </button>
+        <button id="btnWorkerRefresh" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-800/90 hover:bg-indigo-700 text-indigo-100 text-xs font-bold transition flex items-center gap-1" title="Manual Sync">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Sync</span>
+        </button>
+        <button id="btnWorkerLogout" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold transition flex items-center gap-1">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl w-full mx-auto px-3 sm:px-5 py-5 flex-1">
+
+    <!-- SERVICE SUSPENDED BANNER -->
+    <div id="workerSuspendedBox" class="hidden glass-card rounded-2xl border border-rose-300 shadow-lg p-6 text-center space-y-2 my-8">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
+        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-base font-bold text-rose-900">Service Temporarily Paused</h2>
+      <p class="text-xs text-slate-600">Please contact your Shop Owner for assistance.</p>
+    </div>
+
+    <!-- ==================== VIEW 1: WORKER LOGIN ==================== -->
+    <section id="workerLoginView" class="max-w-md mx-auto my-6">
+      <div class="glass-card rounded-2xl border border-white/40 shadow-xl p-6 space-y-5">
+        <div class="text-center space-y-1.5">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shadow-sm">
+            <i data-lucide="user-check" class="w-7 h-7"></i>
+          </div>
+          <h2 class="text-lg font-extrabold text-slate-900">Worker Login</h2>
+          <p class="text-xs text-slate-500">Sign in with your Staff User ID &amp; Password to view your Attendance &amp; Salary Ledger</p>
+        </div>
+
+        <form id="workerLoginForm" class="space-y-3.5 text-xs">
+          <div>
+            <label for="wlUserId" class="block font-bold text-slate-700 mb-1">Worker User ID</label>
+            <input id="wlUserId" type="text" required autocomplete="username" placeholder="e.g. ramesh01"
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+          </div>
+          <div>
+            <label for="wlPassword" class="block font-bold text-slate-700 mb-1">Password / PIN</label>
+            <div class="relative">
+              <input id="wlPassword" type="password" required autocomplete="current-password" placeholder="Enter your password"
+                class="w-full px-3.5 py-2.5 pr-10 border border-slate-300 rounded-xl font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+              <button id="btnToggleWlPass" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800" title="Show/Hide">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <p id="wlErrorMsg" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+
+          <button id="btnWorkerSignIn" type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md transition flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Login to My Ledger</span>
+          </button>
+        </form>
+
+        <div class="pt-2 border-t border-slate-200 text-center space-y-2">
+          <p class="text-[11px] text-slate-500">
+            Staff Portal only &bull; Admin credentials are not accepted here.
+          </p>
+          <button id="btnLoginInstallHint" type="button" class="hidden w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+            + Install Staff Ledger App on Phone
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: WORKER LEDGER DASHBOARD ==================== -->
+    <section id="workerLedgerView" class="hidden space-y-4">
+
+      <!-- Worker Identity & Net Salary Hero Card -->
+      <div class="glass-card rounded-2xl border border-white/40 shadow-md p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="wlWorkerName" class="text-lg font-extrabold text-slate-900">Worker Name</h2>
+              <span id="wlWorkerRole" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">Role</span>
+            </div>
+            <p id="wlWorkerMeta" class="text-xs text-slate-500 font-mono mt-0.5">Daily Wage: ₹0/day</p>
+          </div>
+          <div class="text-right bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Estimated Salary</p>
+            <p id="wlNetSalary" class="text-2xl font-extrabold text-emerald-800 font-mono">₹0</p>
+          </div>
+        </div>
+
+        <!-- 4 Mini KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-500">Present / Half</p>
+            <p id="wlKpiPresent" class="text-base font-extrabold text-emerald-700 mt-0.5">0 P / 0 H</p>
+          </div>
+          <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-amber-700">Late</p>
+            <p id="wlKpiLate" class="text-base font-extrabold text-amber-800 font-mono mt-0.5">0d / 0m</p>
+          </div>
+          <div class="bg-sky-50/80 border border-sky-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-sky-700">Permission</p>
+            <p id="wlKpiPerm" class="text-sm font-extrabold text-sky-900 font-mono mt-0.5">0h</p>
+          </div>
+          <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-emerald-700">Manual OT</p>
+            <p id="wlKpiOt" class="text-sm font-extrabold text-emerald-800 font-mono mt-0.5">0h (+₹0)</p>
+          </div>
+        </div>
+
+        <p id="wlFormulaLine" class="text-[11px] text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200 font-mono">
+          Base Wage: ₹0 + OT: ₹0 − Perm Cut: ₹0 = ₹0
+        </p>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-0.5">
+          <span id="wlSyncInfo">Last Sync: --</span>
+          <span id="wlSyncQuotaBadge" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">Daily Syncs: 0 / 10</span>
+        </div>
+      </div>
+
+      <!-- Period Selector Card -->
+      <div class="glass-card rounded-2xl border border-white/40 shadow-md p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <button id="wlModeWeekly" type="button" class="wl-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition">
+              Weekly
+            </button>
+            <button id="wlModeCustom" type="button" class="wl-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+              Custom Dates
+            </button>
+            <button id="wlModeMonthly" type="button" class="wl-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+              Monthly
+            </button>
+          </div>
+          <span id="wlPeriodBadge" class="text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+            This Week
+          </span>
+        </div>
+
+        <div id="wlRangeControls" class="flex flex-wrap items-center gap-2">
+          <div id="wlWeeklyNav" class="inline-flex items-center gap-1">
+            <button id="wlPrevWeek" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">&larr; Prev</button>
+            <button id="wlThisWeek" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">This Week</button>
+            <button id="wlNextWeek" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Next &rarr;</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <label for="wlFromDate" class="font-bold text-slate-700">From:</label>
+            <input id="wlFromDate" type="date" class="px-2 py-1.5 border border-slate-300 rounded-lg font-mono bg-white" />
+            <label for="wlToDate" class="font-bold text-slate-700">To:</label>
+            <input id="wlToDate" type="date" class="px-2 py-1.5 border border-slate-300 rounded-lg font-mono bg-white" />
+          </div>
+        </div>
+
+        <div id="wlMonthControls" class="hidden flex items-center gap-2 text-xs">
+          <label for="wlMonthPicker" class="font-bold text-slate-700">Month:</label>
+          <input id="wlMonthPicker" type="month" class="px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono bg-white" />
+        </div>
+      </div>
+
+      <!-- Day-by-Day Attendance & Salary Ledger Table -->
+      <div class="glass-card rounded-2xl border border-white/40 shadow-md overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Attendance &amp; Salary Ledger</h3>
+          <span id="wlLoadingBadge" class="hidden text-[11px] font-semibold text-indigo-600">Loading...</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100/90 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">IN / OUT</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Perm / OT</th>
+                <th class="py-2.5 px-3 text-right">Day Amt</th>
+              </tr>
+            </thead>
+            <tbody id="wlLedgerTbody" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="wlLedgerTfoot" class="bg-indigo-50/90 border-t-2 border-indigo-200 font-extrabold text-indigo-950"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Worker Leave Request & Status Card -->
+      <div class="glass-card rounded-2xl border border-white/40 shadow-md p-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Apply for Leave</h3>
+            <p class="text-[11px] text-slate-500">Send a leave request directly to the Shop Owner for approval.</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold">Owner Approval</span>
+        </div>
+
+        <form id="workerLeaveForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="wlLeaveFrom" class="block font-bold text-slate-700 mb-1">From Date</label>
+              <input id="wlLeaveFrom" type="date" required class="w-full px-2.5 py-2 border border-slate-300 rounded-xl bg-white font-mono text-xs" />
+            </div>
+            <div>
+              <label for="wlLeaveTo" class="block font-bold text-slate-700 mb-1">To Date</label>
+              <input id="wlLeaveTo" type="date" required class="w-full px-2.5 py-2 border border-slate-300 rounded-xl bg-white font-mono text-xs" />
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label for="wlLeaveType" class="block font-bold text-slate-700 mb-1">Leave Type</label>
+              <select id="wlLeaveType" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl bg-white font-semibold text-xs">
+                <option value="Full Day">Full Day</option>
+                <option value="Half Day">Half Day</option>
+                <option value="Emergency / Medical">Emergency / Medical</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="wlLeaveReason" class="block font-bold text-slate-700 mb-1">Reason</label>
+            <input id="wlLeaveReason" type="text" maxlength="160" required placeholder="e.g. Family function / Medical visit" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs" />
+          </div>
+          <button id="btnSubmitLeave" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition">
+            Send Leave Request to Owner
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-slate-200/80 space-y-2">
+          <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">My Leave Requests</h4>
+          <div id="wlLeaveList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="wlToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg max-w-[90vw] text-center"></div>
+
+  <script>
+    // ==================== FIREBASE CONFIG ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyBgGKIxtw_EwIgIksoIeTaCVfC5zD3l9XA",
+      authDomain: "attendance-app-7b582.firebaseapp.com",
+      projectId: "attendance-app-7b582",
+      storageBucket: "attendance-app-7b582.firebasestorage.app",
+      messagingSenderId: "349337954678",
+      appId: "1:349337954678:web:794ac8e3baac7fbd89b257"
+    };
+
+    let db = null;
+    let deferredInstallPrompt = null;
+    const WORKER_SESSION_KEY = "ts_worker_portal_session_v16";
+    const WORKER_CACHE_KEY = "ts_worker_ledger_cache_v23";
+    const WORKER_SYNC_QUOTA_KEY = "ts_worker_sync_quota_v23";
+    const MAX_DAILY_SYNCS = 10;
+    const ECO_TTL_MS = 60 * 60 * 1000; // 60 min cache window + max 10 cloud syncs/day
+
+    const wState = {
+      shopName: "Theiva Textile Shop",
+      adminUsernames: ["owner", "superadmin"],
+      worker: null, // { id, name, role, dailyWage, phone, loginId, loginPin }
+      mode: "weekly",
+      fromDate: "",
+      toDate: "",
+      monthStr: "",
+      logsByDate: {}, // { 'YYYY-MM-DD': logObj | null }
+      fetchedAt: {},  // { 'YYYY-MM-DD': ts }
+      lastSyncedAt: 0,
+      syncInFlight: false,
+      leaveRequests: []
+    };
+
+    function toNum(v, fb = 0) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fb;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("wlToast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function formatDateObj(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function getTodayStr() {
+      return formatDateObj(new Date());
+    }
+
+    function addDaysStr(ds, delta) {
+      const [y, m, d] = (ds || getTodayStr()).split("-").map(Number);
+      return formatDateObj(new Date(y, m - 1, d + delta));
+    }
+
+    function getWeekRange(anchor) {
+      const [y, m, d] = (anchor || getTodayStr()).split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dow = dt.getDay();
+      const diffToMon = dow === 0 ? -6 : 1 - dow;
+      const mon = new Date(y, m - 1, d + diffToMon);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+      return { from: formatDateObj(mon), to: formatDateObj(sun) };
+    }
+
+    function getMonthRange(mStr) {
+      const [y, m] = (mStr || getTodayStr().slice(0, 7)).split("-").map(Number);
+      const last = new Date(y, m, 0).getDate();
+      return {
+        from: `${y}-${String(m).padStart(2, "0")}-01`,
+        to: `${y}-${String(m).padStart(2, "0")}-${String(last).padStart(2, "0")}`
+      };
+    }
+
+    function getDatesBetween(fromStr, toStr) {
+      const arr = [];
+      if (!fromStr || !toStr || fromStr > toStr) return arr;
+      let cur = fromStr;
+      let guard = 0;
+      while (cur <= toStr && guard < 93) {
+        arr.push(cur);
+        cur = addDaysStr(cur, 1);
+        guard++;
+      }
+      return arr;
+    }
+
+    function formatTime12(ts) {
+      if (!ts) return "--";
+      return new Date(ts).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    }
+
+    function formatShortDate(ds) {
+      const [y, m, d] = ds.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", weekday: "short" });
+    }
+
+    // ==================== PWA INSTALL & AUTO-UPDATE ====================
+    function setupPwa() {
+      if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swRefreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadController || swRefreshing) return;
+          swRefreshing = true;
+          showToast("New app update installed! Refreshing...");
+          setTimeout(() => window.location.reload(), 700);
+        });
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+          reg.update().catch(() => {});
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) reg.update().catch(() => {});
+          });
+          setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        }).catch(() => {});
+      }
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        document.getElementById("btnWorkerInstallPwa").classList.remove("hidden");
+        document.getElementById("btnLoginInstallHint").classList.remove("hidden");
+      });
+      const triggerInstall = async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          showToast("Staff Ledger App installed!");
+        }
+        deferredInstallPrompt = null;
+        document.getElementById("btnWorkerInstallPwa").classList.add("hidden");
+        document.getElementById("btnLoginInstallHint").classList.add("hidden");
+      };
+      document.getElementById("btnWorkerInstallPwa").addEventListener("click", triggerInstall);
+      document.getElementById("btnLoginInstallHint").addEventListener("click", triggerInstall);
+    }
+
+    // ==================== LOCAL CACHE & 10/DAY SYNC LIMIT ====================
+    function getDailySyncState() {
+      const today = getTodayStr();
+      try {
+        const raw = localStorage.getItem(WORKER_SYNC_QUOTA_KEY);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && obj.date === today) return { date: today, count: toNum(obj.count, 0) };
+        }
+      } catch (e) {}
+      return { date: today, count: 0 };
+    }
+
+    function incrementDailySyncCount() {
+      const cur = getDailySyncState();
+      const next = { date: cur.date, count: cur.count + 1 };
+      try { localStorage.setItem(WORKER_SYNC_QUOTA_KEY, JSON.stringify(next)); } catch (e) {}
+      updateWorkerSyncUi();
+      return next.count;
+    }
+
+    function canCloudSyncToday() {
+      return getDailySyncState().count < MAX_DAILY_SYNCS;
+    }
+
+    function updateWorkerSyncUi() {
+      const q = getDailySyncState();
+      const badge = document.getElementById("wlSyncQuotaBadge");
+      const info = document.getElementById("wlSyncInfo");
+      if (badge) {
+        badge.textContent = `Daily Syncs: ${q.count} / ${MAX_DAILY_SYNCS}`;
+        badge.className = q.count >= MAX_DAILY_SYNCS
+          ? "px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold"
+          : "px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold";
+      }
+      if (info) {
+        info.textContent = wState.lastSyncedAt ? `Last Sync: ${formatTime12(wState.lastSyncedAt)}` : "Last Sync: Local Cache";
+      }
+    }
+
+    function loadWorkerLocalCache(workerId) {
+      try {
+        const raw = localStorage.getItem(WORKER_CACHE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data && data.workerId === workerId) {
+          wState.logsByDate = data.logsByDate || {};
+          wState.fetchedAt = data.fetchedAt || {};
+          wState.lastSyncedAt = toNum(data.lastSyncedAt, 0);
+          wState.leaveRequests = Array.isArray(data.leaveRequests) ? data.leaveRequests : [];
+        }
+      } catch (e) {}
+    }
+
+    function saveWorkerLocalCache() {
+      if (!wState.worker) return;
+      try {
+        localStorage.setItem(
+          WORKER_CACHE_KEY,
+          JSON.stringify({
+            workerId: wState.worker.id,
+            logsByDate: wState.logsByDate,
+            fetchedAt: wState.fetchedAt,
+            lastSyncedAt: wState.lastSyncedAt,
+            leaveRequests: wState.leaveRequests
+          })
+        );
+      } catch (e) {}
+    }
+
+    // ==================== FIREBASE INIT & AUTH ====================
+    async function initWorkerApp() {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.firestore();
+        const cfgDoc = await db.collection("settings").doc("shopConfig").get();
+        if (cfgDoc.exists) {
+          const cfg = cfgDoc.data();
+          wState.shopName = cfg.shopName || "Theiva Textile Shop";
+          document.getElementById("wShopName").textContent = wState.shopName;
+          const admins = ["owner", "superadmin"];
+          if (cfg.ownerUsername) admins.push(String(cfg.ownerUsername).trim().toLowerCase());
+          if (cfg.superAdminUsername) admins.push(String(cfg.superAdminUsername).trim().toLowerCase());
+          wState.adminUsernames = Array.from(new Set(admins));
+          if (cfg.serviceStatus === "suspended") {
+            document.getElementById("workerLoginView").classList.add("hidden");
+            document.getElementById("workerLedgerView").classList.add("hidden");
+            document.getElementById("workerSuspendedBox").classList.remove("hidden");
+            return;
+          }
+        }
+      } catch (e) {
+        // Offline fallback: open cached ledger if already signed in
+        try {
+          const savedRaw = localStorage.getItem(WORKER_SESSION_KEY);
+          if (savedRaw) {
+            const saved = JSON.parse(savedRaw);
+            if (saved && saved.workerId && saved.loginId && saved.loginPin) {
+              enterLedger({
+                id: saved.workerId,
+                name: saved.name || "Worker",
+                role: saved.role || "Staff",
+                dailyWage: saved.dailyWage || 0,
+                loginId: saved.loginId,
+                loginPin: saved.loginPin
+              }, true);
+              showToast("Offline — showing saved ledger");
+              return;
+            }
+          }
+        } catch (err) {}
+        showToast("Unable to connect to cloud. Check internet.");
+        return;
+      }
+
+      // Restore saved worker session if still valid in Firestore
+      try {
+        const savedRaw = localStorage.getItem(WORKER_SESSION_KEY);
+        if (savedRaw) {
+          const saved = JSON.parse(savedRaw);
+          if (saved && saved.workerId && saved.loginId && saved.loginPin) {
+            const doc = await db.collection("workers").doc(saved.workerId).get();
+            if (doc.exists) {
+              const w = { id: doc.id, ...doc.data() };
+              const storedId = String(w.loginId || "").trim().toLowerCase();
+              const storedPin = String(w.loginPin || "").trim();
+              if (storedId && storedId === String(saved.loginId).trim().toLowerCase() && storedPin === String(saved.loginPin).trim()) {
+                try {
+                  localStorage.setItem(WORKER_SESSION_KEY, JSON.stringify({
+                    workerId: w.id, name: w.name || "", role: w.role || "", dailyWage: w.dailyWage || 0,
+                    loginId: w.loginId, loginPin: w.loginPin
+                  }));
+                } catch (err) {}
+                enterLedger(w, false);
+                return;
+              }
+            }
+          }
+          localStorage.removeItem(WORKER_SESSION_KEY);
+        }
+      } catch (e) {}
+    }
+
+    async function handleWorkerLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("wlErrorMsg");
+      errEl.classList.add("hidden");
+
+      const userId = document.getElementById("wlUserId").value.trim().toLowerCase();
+      const pass = document.getElementById("wlPassword").value.trim();
+
+      if (!userId || !pass) {
+        errEl.textContent = "Please enter both Worker User ID and Password.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      // Strict block: Admin / Super Admin credentials can NEVER log in here
+      if (wState.adminUsernames.includes(userId)) {
+        errEl.textContent = "Admin credentials cannot be used on the Staff Portal. Please use your Worker User ID.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      if (!db) {
+        errEl.textContent = "Cloud connection not ready. Please check internet and retry.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const btn = document.getElementById("btnWorkerSignIn");
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+      try {
+        const snap = await db.collection("workers").get();
+        let matched = null;
+        snap.forEach((doc) => {
+          const d = doc.data();
+          const lid = String(d.loginId || "").trim().toLowerCase();
+          const lpin = String(d.loginPin || "").trim();
+          if (lid && lpin && lid === userId && lpin === pass) {
+            matched = { id: doc.id, ...d };
+          }
+        });
+
+        if (!matched) {
+          errEl.textContent = "Invalid Worker User ID or Password. Ask your Shop Owner for your login credentials.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        try {
+          localStorage.setItem(
+            WORKER_SESSION_KEY,
+            JSON.stringify({
+              workerId: matched.id,
+              name: matched.name || "",
+              role: matched.role || "",
+              dailyWage: matched.dailyWage || 0,
+              loginId: matched.loginId,
+              loginPin: matched.loginPin
+            })
+          );
+        } catch (err) {}
+
+        enterLedger(matched);
+      } catch (err) {
+        errEl.textContent = "Login failed. Check internet connection and retry.";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="log-in" class="w-4 h-4"></i><span>Login to My Ledger</span>';
+        lucide.createIcons();
+      }
+    }
+
+    function enterLedger(worker, offlineOnly = false) {
+      wState.worker = worker;
+      wState.logsByDate = {};
+      wState.fetchedAt = {};
+      wState.leaveRequests = [];
+      wState.lastSyncedAt = 0;
+      loadWorkerLocalCache(worker.id);
+
+      document.getElementById("workerLoginView").classList.add("hidden");
+      document.getElementById("workerLedgerView").classList.remove("hidden");
+      document.getElementById("btnWorkerRefresh").classList.remove("hidden");
+      document.getElementById("btnWorkerLogout").classList.remove("hidden");
+
+      document.getElementById("wlWorkerName").textContent = worker.name || "Worker";
+      document.getElementById("wlWorkerRole").textContent = worker.role || "Staff";
+      document.getElementById("wlWorkerMeta").textContent = `Daily Wage: ₹${toNum(worker.dailyWage, 0)}/day${worker.loginId ? ` • ID: ${worker.loginId}` : ""}`;
+
+      const wk = getWeekRange(getTodayStr());
+      wState.fromDate = wk.from;
+      wState.toDate = wk.to;
+      wState.monthStr = getTodayStr().slice(0, 7);
+      document.getElementById("wlFromDate").value = wk.from;
+      document.getElementById("wlToDate").value = wk.to;
+      document.getElementById("wlMonthPicker").value = wState.monthStr;
+
+      const tomorrowStr = addDaysStr(getTodayStr(), 1);
+      document.getElementById("wlLeaveFrom").value = tomorrowStr;
+      document.getElementById("wlLeaveTo").value = tomorrowStr;
+      renderWorkerLeaveList();
+      updateWorkerSyncUi();
+      // Show cached ledger immediately, then auto-refresh once on app open (within 10/day quota)
+      setLedgerMode("weekly", !offlineOnly);
+      lucide.createIcons();
+    }
+
+    function logoutWorker() {
+      wState.worker = null;
+      wState.logsByDate = {};
+      wState.fetchedAt = {};
+      try {
+        localStorage.removeItem(WORKER_SESSION_KEY);
+      } catch (e) {}
+      document.getElementById("wlPassword").value = "";
+      document.getElementById("workerLedgerView").classList.add("hidden");
+      document.getElementById("btnWorkerRefresh").classList.add("hidden");
+      document.getElementById("btnWorkerLogout").classList.add("hidden");
+      document.getElementById("workerLoginView").classList.remove("hidden");
+    }
+
+    function setLedgerMode(mode, autoForce = false) {
+      wState.mode = mode;
+      const map = { weekly: "wlModeWeekly", custom: "wlModeCustom", monthly: "wlModeMonthly" };
+      document.querySelectorAll(".wl-mode-btn").forEach((b) => {
+        b.className = "wl-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+      });
+      const active = document.getElementById(map[mode]);
+      if (active) active.className = "wl-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition";
+
+      const rangeCtrl = document.getElementById("wlRangeControls");
+      const weeklyNav = document.getElementById("wlWeeklyNav");
+      const monthCtrl = document.getElementById("wlMonthControls");
+
+      if (mode === "monthly") {
+        rangeCtrl.classList.add("hidden");
+        monthCtrl.classList.remove("hidden");
+      } else {
+        rangeCtrl.classList.remove("hidden");
+        monthCtrl.classList.add("hidden");
+        if (mode === "weekly") weeklyNav.classList.remove("hidden");
+        else weeklyNav.classList.add("hidden");
+      }
+      loadAndRenderLedger(autoForce, autoForce ? "auto" : "cache");
+    }
+
+    function getActiveDates() {
+      if (wState.mode === "monthly") {
+        const mStr = document.getElementById("wlMonthPicker").value || wState.monthStr || getTodayStr().slice(0, 7);
+        wState.monthStr = mStr;
+        const r = getMonthRange(mStr);
+        return { from: r.from, to: r.to, dates: getDatesBetween(r.from, r.to), label: `Month: ${mStr}` };
+      }
+      const from = document.getElementById("wlFromDate").value || wState.fromDate;
+      const to = document.getElementById("wlToDate").value || wState.toDate;
+      if (!from || !to || from > to) {
+        showToast("From Date must be on or before To Date.");
+        return null;
+      }
+      wState.fromDate = from;
+      wState.toDate = to;
+      const dates = getDatesBetween(from, to);
+      if (dates.length >= 93) {
+        showToast("Showing up to 93 days at a time.");
+      }
+      return { from, to, dates, label: `${from} to ${to} (${dates.length}d)` };
+    }
+
+    async function loadAndRenderLedger(force = false, trigger = "cache") {
+      if (!wState.worker) return;
+      const active = getActiveDates();
+      if (!active) return;
+      if (wState.syncInFlight) {
+        if (trigger === "manual") showToast("Sync already in progress...");
+        return;
+      }
+
+      document.getElementById("wlPeriodBadge").textContent = active.label;
+      // Always render cached data first for instant UX
+      renderLedgerTable(active.dates);
+
+      const loadEl = document.getElementById("wlLoadingBadge");
+      const todayStr = getTodayStr();
+      const now = Date.now();
+
+      const toFetch = active.dates.filter((ds) => {
+        if (ds > todayStr) return false;
+        const last = wState.fetchedAt[ds] || 0;
+        return force || !last || now - last > ECO_TTL_MS;
+      });
+
+      if (toFetch.length > 0 && db) {
+        if (!canCloudSyncToday()) {
+          updateWorkerSyncUi();
+          if (trigger === "manual") {
+            showToast(`Daily sync limit reached (${MAX_DAILY_SYNCS}/${MAX_DAILY_SYNCS}). Showing saved data.`);
+          }
+          return;
+        }
+        wState.syncInFlight = true;
+        const syncBtn = document.getElementById("btnWorkerRefresh");
+        if (syncBtn) syncBtn.disabled = true;
+        loadEl.classList.remove("hidden");
+        try {
+          if (trigger === "manual") {
+            const [cfgDoc, wDoc] = await Promise.all([
+              db.collection("settings").doc("shopConfig").get(),
+              db.collection("workers").doc(wState.worker.id).get()
+            ]);
+            if (cfgDoc.exists && cfgDoc.data().serviceStatus === "suspended") {
+              logoutWorker();
+              document.getElementById("workerLoginView").classList.add("hidden");
+              document.getElementById("workerSuspendedBox").classList.remove("hidden");
+              return;
+            }
+            if (!wDoc.exists) {
+              logoutWorker();
+              showToast("Account no longer active. Contact Shop Owner.");
+              return;
+            }
+            const freshW = { id: wDoc.id, ...wDoc.data() };
+            const curId = String(wState.worker.loginId || "").trim().toLowerCase();
+            const freshId = String(freshW.loginId || "").trim().toLowerCase();
+            const curPin = String(wState.worker.loginPin || "").trim();
+            const freshPin = String(freshW.loginPin || "").trim();
+            if (!freshId || !freshPin || freshId !== curId || freshPin !== curPin) {
+              logoutWorker();
+              showToast("Login credentials changed by Owner. Please sign in again.");
+              return;
+            }
+            wState.worker = freshW;
+            document.getElementById("wlWorkerName").textContent = wState.worker.name || "Worker";
+            document.getElementById("wlWorkerMeta").textContent = `Daily Wage: ₹${toNum(wState.worker.dailyWage, 0)}/day${wState.worker.loginId ? ` • ID: ${wState.worker.loginId}` : ""}`;
+          }
+          await Promise.all(
+            toFetch.map((ds) =>
+              db
+                .collection("attendance")
+                .doc(ds)
+                .collection("logs")
+                .doc(wState.worker.id)
+                .get()
+                .then((snap) => {
+                  wState.logsByDate[ds] = snap.exists ? snap.data() : null;
+                  wState.fetchedAt[ds] = Date.now();
+                })
+                .catch(() => {})
+            )
+          );
+          await fetchWorkerLeavesFromCloud();
+          wState.lastSyncedAt = Date.now();
+          const used = incrementDailySyncCount();
+          saveWorkerLocalCache();
+          if (trigger === "manual") {
+            showToast(`Synced! (${used}/${MAX_DAILY_SYNCS} daily syncs used)`);
+          }
+        } finally {
+          wState.syncInFlight = false;
+          const syncBtn = document.getElementById("btnWorkerRefresh");
+          if (syncBtn) syncBtn.disabled = false;
+          loadEl.classList.add("hidden");
+        }
+      } else if (trigger === "manual") {
+        showToast("Already up to date!");
+      }
+
+      updateWorkerSyncUi();
+      renderLedgerTable(active.dates);
+    }
+
+    function renderLedgerTable(dates) {
+      const dailyWage = toNum(wState.worker.dailyWage, 0);
+      const todayStr = getTodayStr();
+      let presentDays = 0;
+      let halfDays = 0;
+      let lateDays = 0;
+      let lateMins = 0;
+      let permHours = 0;
+      let permDeduct = 0;
+      let otHours = 0;
+      let otAmount = 0;
+
+      const rowsHtml = dates.map((ds) => {
+        const isFuture = ds > todayStr;
+        const log = wState.logsByDate[ds];
+        const hasIn = Boolean(log && log.inTime);
+        const perm = log && log.permission && log.permission.hours ? log.permission : null;
+        const ot = log && log.manualOt && (log.manualOt.hours > 0 || log.manualOt.amount > 0) ? log.manualOt : null;
+
+        let dayBase = 0;
+        let statusHtml = isFuture
+          ? '<span class="text-slate-400 text-[10px]">Upcoming</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold text-[10px]">Absent</span>';
+
+        if (hasIn) {
+          if (log.status === "Half-Day") {
+            halfDays++;
+            dayBase = dailyWage * 0.5;
+            statusHtml = `<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-semibold text-[10px]">Half-Day${log.isLate ? ` • Late ${log.lateMinutes || 0}m` : ""}</span>`;
+          } else {
+            presentDays++;
+            dayBase = dailyWage;
+            statusHtml = log.isLate
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px]">Late (${log.lateMinutes || 0}m)</span>`
+              : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">Present</span>';
+          }
+          if (log.isLate) {
+            lateDays++;
+            lateMins += Number(log.lateMinutes || 0);
+          }
+        }
+
+        let dayPermCut = 0;
+        let dayOtAmt = 0;
+        const extras = [];
+
+        if (perm) {
+          permHours += Number(perm.hours || 0);
+          if (perm.deductSalary && perm.deductAmount > 0) {
+            dayPermCut = Number(perm.deductAmount || 0);
+            permDeduct += dayPermCut;
+            extras.push(`<span class="inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">Perm ${escapeHtml(perm.hours)}h (-₹${dayPermCut})</span>`);
+          } else {
+            extras.push(`<span class="inline-block px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">Perm ${escapeHtml(perm.hours)}h (Paid)</span>`);
+          }
+        }
+
+        if (ot) {
+          otHours += Number(ot.hours || 0);
+          dayOtAmt = Number(ot.amount || 0);
+          otAmount += dayOtAmt;
+          extras.push(`<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">OT ${escapeHtml(ot.hours || 0)}h (+₹${dayOtAmt})</span>`);
+        }
+
+        const dayNet = Math.round(dayBase + dayOtAmt - dayPermCut);
+        const dayNetLabel = dayNet < 0 ? `-₹${Math.abs(dayNet).toLocaleString("en-IN")}` : `₹${dayNet.toLocaleString("en-IN")}`;
+        const dayNetClass = dayNet > 0 ? "text-emerald-700" : dayNet < 0 ? "text-rose-700" : "text-slate-400";
+        const timeTxt = hasIn ? `${formatTime12(log.inTime)} / ${log.outTime ? formatTime12(log.outTime) : "--"}` : "--";
+
+        return `
+          <tr class="${isFuture ? "opacity-50" : "hover:bg-slate-50/80"}">
+            <td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(formatShortDate(ds))}</td>
+            <td class="py-2.5 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">${timeTxt}</td>
+            <td class="py-2.5 px-3">${statusHtml}</td>
+            <td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${extras.length ? extras.join("") : '<span class="text-slate-400">--</span>'}</div></td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold ${dayNetClass}">${dayNetLabel}</td>
+          </tr>
+        `;
+      }).join("");
+
+      permHours = Number(permHours.toFixed(2));
+      permDeduct = Math.round(permDeduct);
+      otHours = Number(otHours.toFixed(2));
+      otAmount = Math.round(otAmount);
+      const baseTotal = Math.round(presentDays * dailyWage + halfDays * dailyWage * 0.5);
+      const netSalary = Math.max(0, Math.round(baseTotal + otAmount - permDeduct));
+
+      document.getElementById("wlNetSalary").textContent = `₹${netSalary.toLocaleString("en-IN")}`;
+      document.getElementById("wlKpiPresent").textContent = `${presentDays} P / ${halfDays} H`;
+      document.getElementById("wlKpiLate").textContent = `${lateDays}d / ${lateMins}m`;
+      document.getElementById("wlKpiPerm").textContent = permHours > 0 ? (permDeduct > 0 ? `${permHours}h (-₹${permDeduct})` : `${permHours}h (Paid)`) : "0h";
+      document.getElementById("wlKpiOt").textContent = `${otHours}h (+₹${otAmount})`;
+      document.getElementById("wlFormulaLine").textContent = `Base: ₹${baseTotal.toLocaleString("en-IN")} + OT: ₹${otAmount.toLocaleString("en-IN")} − Perm Cut: ₹${permDeduct.toLocaleString("en-IN")} = Net ₹${netSalary.toLocaleString("en-IN")}`;
+
+      document.getElementById("wlLedgerTbody").innerHTML = rowsHtml;
+      document.getElementById("wlLedgerTfoot").innerHTML = `
+        <tr>
+          <td colspan="3" class="py-3 px-3">TOTAL (${presentDays} Present, ${halfDays} Half)</td>
+          <td class="py-3 px-3 font-mono text-[11px]">${otAmount > 0 ? `+₹${otAmount} OT` : ""}${permDeduct > 0 ? ` -₹${permDeduct} Cut` : ""}</td>
+          <td class="py-3 px-3 text-right font-mono text-sm">₹${netSalary.toLocaleString("en-IN")}</td>
+        </tr>
+      `;
+    }
+
+    // ==================== LISTENERS ====================
+
+    async function fetchWorkerLeavesFromCloud() {
+      if (!db || !wState.worker) return;
+      try {
+        const snap = await db.collection("leaveRequests").where("workerId", "==", wState.worker.id).get();
+        const list = [];
+        snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+        list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        wState.leaveRequests = list.slice(0, 15);
+        renderWorkerLeaveList();
+      } catch (e) {}
+    }
+
+    function renderWorkerLeaveList() {
+      const box = document.getElementById("wlLeaveList");
+      if (!box) return;
+      const list = wState.leaveRequests || [];
+      if (!list.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-3">No leave requests submitted yet.</p>';
+        return;
+      }
+      box.innerHTML = list.map((r) => {
+        const st = r.status || "pending";
+        const badgeCls = st === "approved"
+          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+          : st === "rejected"
+            ? "bg-rose-100 text-rose-800 border-rose-200"
+            : "bg-amber-100 text-amber-800 border-amber-200";
+        const dateText = r.fromDate === r.toDate ? escapeHtml(r.fromDate || "") : `${escapeHtml(r.fromDate || "")} to ${escapeHtml(r.toDate || "")}`;
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 bg-white/90 text-xs space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">${dateText} <span class="text-[10px] font-semibold text-indigo-600">(${Number(r.days || 1)}d • ${escapeHtml(r.leaveType || "Full Day")})</span></span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${badgeCls}">${escapeHtml(st)}</span>
+            </div>
+            <p class="text-[11px] text-slate-600">${escapeHtml(r.reason || "-")}</p>
+            ${r.ownerNote ? `<p class="text-[11px] text-indigo-700 font-medium">Owner Note: ${escapeHtml(r.ownerNote)}</p>` : ""}
+            ${st === "pending" ? `<div class="pt-0.5 text-right"><button type="button" data-cancel-leave="${escapeHtml(r.id)}" class="text-[11px] font-bold text-rose-600 hover:underline">Cancel Request</button></div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("[data-cancel-leave]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-cancel-leave");
+          if (!db) { showToast("Internet required to cancel request."); return; }
+          if (!window.confirm("Cancel this pending leave request?")) return;
+          try {
+            const liveSnap = await db.collection("leaveRequests").doc(id).get();
+            if (liveSnap.exists && (liveSnap.data().status || "pending") !== "pending") {
+              const updated = { id: liveSnap.id, ...liveSnap.data() };
+              wState.leaveRequests = wState.leaveRequests.map((x) => (x.id === id ? updated : x));
+              saveWorkerLocalCache();
+              renderWorkerLeaveList();
+              showToast(`Already ${updated.status} by Owner — cannot cancel.`);
+              return;
+            }
+            await db.collection("leaveRequests").doc(id).delete();
+            wState.leaveRequests = wState.leaveRequests.filter((x) => x.id !== id);
+            saveWorkerLocalCache();
+            renderWorkerLeaveList();
+            showToast("Leave request cancelled.");
+          } catch (e) {
+            showToast("Unable to cancel request. Check internet.");
+          }
+        });
+      });
+    }
+
+    async function handleSubmitLeave(e) {
+      e.preventDefault();
+      if (!wState.worker) return;
+      if (!db) {
+        showToast("Internet connection required to send leave request.");
+        return;
+      }
+      const fromDate = document.getElementById("wlLeaveFrom").value;
+      const toDate = document.getElementById("wlLeaveTo").value;
+      const leaveType = document.getElementById("wlLeaveType").value || "Full Day";
+      const reason = document.getElementById("wlLeaveReason").value.trim();
+
+      if (!fromDate || !toDate || fromDate > toDate) {
+        showToast("From Date must be on or before To Date.");
+        return;
+      }
+      if (!reason) {
+        showToast("Please enter a reason for leave.");
+        return;
+      }
+      const rawDays = getDatesBetween(fromDate, toDate).length;
+      if (rawDays > 31) {
+        showToast("Please request up to 31 days at a time.");
+        return;
+      }
+      const days = leaveType === "Half Day" ? Number((rawDays * 0.5).toFixed(1)) : rawDays;
+      // Fix 3: Duplicate / overlapping pending leave guard
+      const dupPending = (wState.leaveRequests || []).find(
+        (r) => (r.status || "pending") === "pending" && r.fromDate <= toDate && r.toDate >= fromDate
+      );
+      if (dupPending) {
+        showToast("You already have a pending leave request for overlapping date(s).");
+        return;
+      }
+
+      const btn = document.getElementById("btnSubmitLeave");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        const reqId = `lv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const payload = {
+          workerId: wState.worker.id,
+          workerName: wState.worker.name || "Worker",
+          workerRole: wState.worker.role || "Staff",
+          fromDate,
+          toDate,
+          days,
+          leaveType,
+          reason,
+          status: "pending",
+          ownerNote: "",
+          createdAt: Date.now(),
+          decidedAt: null,
+          decidedBy: ""
+        };
+        await db.collection("leaveRequests").doc(reqId).set(payload);
+        wState.leaveRequests = [{ id: reqId, ...payload }, ...(wState.leaveRequests || [])].slice(0, 15);
+        saveWorkerLocalCache();
+        renderWorkerLeaveList();
+        document.getElementById("wlLeaveReason").value = "";
+        showToast("Leave request sent to Shop Owner!");
+      } catch (err) {
+        showToast("Failed to send leave request. Check internet.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send Leave Request to Owner";
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      lucide.createIcons();
+      setupPwa();
+      initWorkerApp();
+
+      document.getElementById("workerLoginForm").addEventListener("submit", handleWorkerLogin);
+      const clearWlErr = () => document.getElementById("wlErrorMsg").classList.add("hidden");
+      document.getElementById("wlUserId").addEventListener("input", clearWlErr);
+      document.getElementById("wlPassword").addEventListener("input", clearWlErr);
+      document.getElementById("btnToggleWlPass").addEventListener("click", () => {
+        const inp = document.getElementById("wlPassword");
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+      document.getElementById("btnWorkerLogout").addEventListener("click", logoutWorker);
+      document.getElementById("btnWorkerRefresh").addEventListener("click", () => {
+        loadAndRenderLedger(true, "manual");
+      });
+
+      document.getElementById("wlModeWeekly").addEventListener("click", () => setLedgerMode("weekly"));
+      document.getElementById("wlModeCustom").addEventListener("click", () => setLedgerMode("custom"));
+      document.getElementById("wlModeMonthly").addEventListener("click", () => setLedgerMode("monthly"));
+
+      document.getElementById("wlPrevWeek").addEventListener("click", () => {
+        const cur = document.getElementById("wlFromDate").value || wState.fromDate || getWeekRange(getTodayStr()).from;
+        const nf = addDaysStr(cur, -7);
+        const nt = addDaysStr(nf, 6);
+        document.getElementById("wlFromDate").value = nf;
+        document.getElementById("wlToDate").value = nt;
+        loadAndRenderLedger(false);
+      });
+      document.getElementById("wlThisWeek").addEventListener("click", () => {
+        const wk = getWeekRange(getTodayStr());
+        document.getElementById("wlFromDate").value = wk.from;
+        document.getElementById("wlToDate").value = wk.to;
+        loadAndRenderLedger(false);
+      });
+      document.getElementById("wlNextWeek").addEventListener("click", () => {
+        const cur = document.getElementById("wlFromDate").value || wState.fromDate || getWeekRange(getTodayStr()).from;
+        const nf = addDaysStr(cur, 7);
+        const nt = addDaysStr(nf, 6);
+        document.getElementById("wlFromDate").value = nf;
+        document.getElementById("wlToDate").value = nt;
+        loadAndRenderLedger(false);
+      });
+      document.getElementById("wlFromDate").addEventListener("change", () => {
+        const val = document.getElementById("wlFromDate").value;
+        if (wState.mode === "weekly" && val) {
+          document.getElementById("wlToDate").value = addDaysStr(val, 6);
+        }
+        loadAndRenderLedger(false);
+      });
+      document.getElementById("wlToDate").addEventListener("change", () => loadAndRenderLedger(false));
+      document.getElementById("wlMonthPicker").addEventListener("change", () => loadAndRenderLedger(false));
+      document.getElementById("workerLeaveForm").addEventListener("submit", handleSubmitLeave);
+      document.getElementById("wlLeaveFrom").addEventListener("change", () => {
+        const f = document.getElementById("wlLeaveFrom").value;
+        const t = document.getElementById("wlLeaveTo").value;
+        if (f && (!t || t < f)) document.getElementById("wlLeaveTo").value = f;
+      });
+    });
+  </script>
+</body>
+</html>

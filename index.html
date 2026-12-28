@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Theiva Attendance" />
-  <title>Theiva Shop Attendance v13 — Clean Auto-Reset Kiosk &amp; Hardened Camera Capture PWA</title>
+  <title>Theiva Shop Attendance v23 — Customer-Ready Production Release PWA</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -60,7 +60,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v13</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v23</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-indigo-200">
             <span id="liveClock" class="font-mono font-semibold text-amber-300">--:--:--</span>
@@ -294,11 +294,11 @@
         <form id="adminLoginForm" class="space-y-3 text-xs">
           <div>
             <label for="loginUsername" class="block font-semibold text-slate-700 mb-1">Username</label>
-            <input id="loginUsername" type="text" value="owner" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="loginUsername" type="text" value="" placeholder="Enter username" autocomplete="off" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
             <label for="loginPassword" class="block font-semibold text-slate-700 mb-1">Password</label>
-            <input id="loginPassword" type="password" placeholder="****" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="loginPassword" type="password" value="" placeholder="Enter password" autocomplete="off" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <p id="adminPinError" class="hidden text-xs text-rose-600 font-medium text-center">Invalid username or password.</p>
           <button id="adminUnlockBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">
@@ -306,9 +306,8 @@
           </button>
         </form>
 
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
-          <p><b>Shop Owner Default:</b> <span class="font-mono text-indigo-700">owner</span> / <span class="font-mono text-indigo-700">1234</span></p>
-          <p><b>Super Admin Default:</b> <span class="font-mono text-purple-700">superadmin</span> / <span class="font-mono text-purple-700">9999</span></p>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 text-center">
+          Authorized Shop Owner or Service Administrator login only.
         </div>
       </div>
 
@@ -321,10 +320,14 @@
               Daily Attendance
             </button>
             <button id="subTabMonthly" type="button" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
-              Monthly Report &amp; Salary
+              Weekly &amp; Custom Salary
             </button>
             <button id="subTabWorkers" type="button" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
               Workers (<span id="adminWorkerTabCount">0</span>)
+            </button>
+            <button id="subTabLeaves" type="button" class="admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1.5">
+              <span>Leave Requests</span>
+              <span id="leavePendingBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none">0</span>
             </button>
             <button id="subTabSuper" type="button" class="hidden admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold text-purple-700 hover:bg-purple-50 transition">
               Super Admin Control
@@ -391,9 +394,12 @@
           <!-- Daily Table Card -->
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <label for="adminDatePicker" class="text-xs font-bold text-slate-700">Date:</label>
+                <button id="btnDailyPrevDay" type="button" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold" title="Previous Day">&larr;</button>
                 <input id="adminDatePicker" type="date" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button id="btnDailyNextDay" type="button" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold" title="Next Day">&rarr;</button>
+                <button id="btnDailyToday" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">Today</button>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="btnExportDailyPdf" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5">
@@ -425,26 +431,67 @@
           </div>
         </div>
 
-        <!-- SUB-TAB 2: MONTHLY REPORT & SALARY -->
+        <!-- SUB-TAB 2: WEEKLY / CUSTOM DATE / MONTHLY SALARY REPORT -->
         <div id="adminMonthlyView" class="hidden space-y-4">
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <label for="adminMonthPicker" class="text-xs font-bold text-slate-700">Month:</label>
-                <input id="adminMonthPicker" type="month" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <button id="btnRefreshMonthly" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                  Calculate
+            <div class="p-3.5 border-b border-slate-100 space-y-3">
+              <!-- Mode Selector + Export Buttons -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                  <button id="btnReportModeWeekly" type="button" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition">
+                    Weekly Salary
+                  </button>
+                  <button id="btnReportModeCustom" type="button" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                    Custom Dates
+                  </button>
+                  <button id="btnReportModeMonthly" type="button" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                    Monthly
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btnExportMonthlyPdf" type="button" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                    <span>A4 PDF Report</span>
+                  </button>
+                  <button id="btnExportCsv" type="button" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Excel (CSV)</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Date Controls Row -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <!-- Weekly & Custom Date Inputs -->
+                <div id="reportDateRangeBar" class="flex flex-wrap items-center gap-2">
+                  <div id="weeklyQuickNav" class="inline-flex items-center gap-1">
+                    <button id="btnPrevWeek" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">&larr; Prev Week</button>
+                    <button id="btnThisWeek" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">This Week</button>
+                    <button id="btnNextWeek" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Next &rarr;</button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <label for="reportFromDate" class="text-xs font-bold text-slate-700">From:</label>
+                    <input id="reportFromDate" type="date" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <label for="reportToDate" class="text-xs font-bold text-slate-700">To:</label>
+                    <input id="reportToDate" type="date" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                </div>
+
+                <!-- Monthly Input -->
+                <div id="reportMonthBar" class="hidden flex items-center gap-2">
+                  <label for="adminMonthPicker" class="text-xs font-bold text-slate-700">Month:</label>
+                  <input id="adminMonthPicker" type="month" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+
+                <button id="btnRefreshMonthly" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                  Calculate Report
                 </button>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btnExportMonthlyPdf" type="button" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5">
-                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                  <span>A4 PDF Report</span>
-                </button>
-                <button id="btnExportCsv" type="button" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5">
-                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                  <span>Excel (CSV)</span>
-                </button>
+
+              <!-- Period Payroll Summary Strip -->
+              <div id="reportSummaryStrip" class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/80 border border-indigo-100 rounded-xl px-3 py-2 text-xs">
+                <span id="reportPeriodLabel" class="font-bold text-indigo-900">Weekly Report</span>
+                <span id="reportTotalPayroll" class="font-extrabold text-indigo-700 font-mono">Total Payroll: ₹0</span>
               </div>
             </div>
 
@@ -470,16 +517,47 @@
         <!-- SUB-TAB 3: WORKERS MANAGEMENT -->
         <div id="adminWorkersView" class="hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-            <h3 class="text-sm font-bold text-slate-800">Staff Directory &amp; Face Enrollment</h3>
-            <button id="btnOpenAddWorker" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5">
-              <i data-lucide="user-plus" class="w-4 h-4"></i>
-              <span>Add New Worker</span>
-            </button>
+            <h3 class="text-sm font-bold text-slate-800">Staff Directory, Login &amp; Face Enrollment</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnCopyWorkerPortalLink" type="button" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                <span>Copy Worker App Link</span>
+              </button>
+              <button id="btnOpenAddWorker" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Add New Worker</span>
+              </button>
+            </div>
           </div>
           <div id="adminWorkersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </div>
 
         <!-- SUB-TAB 4: SUPER ADMIN SERVICE CONTROL -->
+        <!-- SUB-TAB: LEAVE REQUESTS APPROVAL -->
+        <div id="adminLeavesView" class="hidden space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Worker Leave Requests</h3>
+                <p class="text-xs text-slate-500">Approve or reject leave requests submitted by staff from their Worker App.</p>
+              </div>
+              <button id="btnRefreshLeaves" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
+              <button id="leaveFilterPending" type="button" class="leave-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">Pending</button>
+              <button id="leaveFilterApproved" type="button" class="leave-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Approved</button>
+              <button id="leaveFilterRejected" type="button" class="leave-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Rejected</button>
+              <button id="leaveFilterAll" type="button" class="leave-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">All</button>
+            </div>
+
+            <div id="adminLeavesList" class="space-y-2.5"></div>
+          </div>
+        </div>
+
         <div id="adminSuperView" class="hidden space-y-4">
           <div class="bg-white rounded-2xl border border-purple-200 shadow-sm p-5 space-y-4">
             <div class="flex items-center justify-between gap-2">
@@ -512,7 +590,10 @@
                 </div>
                 <div>
                   <label for="supOwnerPass" class="block font-semibold text-slate-700 mb-1">Shop Owner Password</label>
-                  <input id="supOwnerPass" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
+                  <div class="relative">
+                    <input id="supOwnerPass" type="password" required class="w-full pl-3 pr-12 py-2 border border-slate-300 rounded-xl font-mono" />
+                    <button id="btnToggleSupOwnerPass" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 px-1.5 py-0.5">Show</button>
+                  </div>
                 </div>
               </div>
 
@@ -523,7 +604,10 @@
                 </div>
                 <div>
                   <label for="supAdminPass" class="block font-semibold text-slate-700 mb-1">Super Admin Password</label>
-                  <input id="supAdminPass" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
+                  <div class="relative">
+                    <input id="supAdminPass" type="password" required class="w-full pl-3 pr-12 py-2 border border-slate-300 rounded-xl font-mono" />
+                    <button id="btnToggleSupAdminPass" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-purple-600 hover:text-purple-800 px-1.5 py-0.5">Show</button>
+                  </div>
                 </div>
               </div>
 
@@ -531,6 +615,22 @@
                 Save Super Admin Settings
               </button>
             </form>
+
+            <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 space-y-2.5 text-xs">
+              <div>
+                <p class="font-bold text-amber-900">Quick Reset Shop Owner Password</p>
+                <p class="text-[11px] text-amber-800">If the Shop Owner forgets their password, set a new password or reset it to default (1234) immediately.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="supQuickOwnerPass" type="password" placeholder="Enter new owner password" autocomplete="off" class="flex-1 min-w-[160px] px-3 py-2 border border-amber-300 rounded-xl bg-white font-mono text-xs" />
+                <button id="btnSetNewOwnerPass" type="button" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition">
+                  Set New Password
+                </button>
+                <button id="btnResetOwnerPassDefault" type="button" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition">
+                  Reset to 1234
+                </button>
+              </div>
+            </div>
 
             <div class="pt-3 border-t border-slate-100 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -717,8 +817,31 @@
           </div>
         </div>
         <div>
-          <label for="wPhone" class="block font-semibold text-slate-700 mb-1">Mobile Number</label>
+          <label for="wPhone" class="block font-semibold text-slate-700 mb-1">Mobile Number (for WhatsApp Share)</label>
           <input id="wPhone" type="tel" placeholder="9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
+        </div>
+
+        <div class="bg-indigo-50/75 border border-indigo-200 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-indigo-950">Worker Login (Staff Ledger App)</span>
+            <button id="btnGenWorkerCreds" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">
+              Auto Generate
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="wLoginId" class="block font-semibold text-slate-700 mb-1">User ID</label>
+              <input id="wLoginId" type="text" placeholder="e.g. ramesh01" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono bg-white" />
+            </div>
+            <div>
+              <label for="wLoginPin" class="block font-semibold text-slate-700 mb-1">Password / PIN</label>
+              <input id="wLoginPin" type="text" placeholder="e.g. 4821" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono bg-white" />
+            </div>
+          </div>
+          <button id="btnModalShareWa" type="button" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            <span>Share Login on WhatsApp</span>
+          </button>
         </div>
 
         <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2">
@@ -1010,7 +1133,7 @@
       ownerUsername: "owner",
       ownerPassword: "1234",
       superAdminUsername: "superadmin",
-      superAdminPassword: "9999",
+      superAdminPassword: "attendance1234#",
       serviceStatus: "active",
       serviceProviderContact: "Service Provider"
     };
@@ -1018,10 +1141,16 @@
     const state = {
       settings: { ...DEFAULT_SETTINGS },
       workers: [],
+      leaveRequests: [],
+      leaveFilter: "pending",
+      leavesFetchedAt: 0,
       dailyLogs: {},     // { 'YYYY-MM-DD': { workerId: logObj } }
       dailySessions: {}, // { 'YYYY-MM-DD': { shopOpenTime, shopCloseTime, graceMinutes, status, openedBy } }
       selectedDate: getTodayStr(),
       selectedMonth: getTodayStr().slice(0, 7),
+      reportMode: "weekly",
+      reportFromDate: "",
+      reportToDate: "",
       voiceEnabled: true,
       loggedInRole: null,
       selectedLoginRoleTab: "owner",
@@ -1060,6 +1189,96 @@
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
       return `${y}-${m}-${day}`;
+    }
+
+    function formatDateObj(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDaysStr(dateStr, deltaDays) {
+      const [y, m, d] = (dateStr || getTodayStr()).split("-").map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return formatDateObj(dt);
+    }
+
+    function getWeekRange(anchorDateStr) {
+      const [y, m, d] = (anchorDateStr || getTodayStr()).split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayOfWeek = dt.getDay(); // 0=Sun, 1=Mon, ...
+      const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const mon = new Date(y, m - 1, d + diffToMon);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+      return { from: formatDateObj(mon), to: formatDateObj(sun) };
+    }
+
+    function getMonthRange(monthStr) {
+      const [y, m] = (monthStr || getTodayStr().slice(0, 7)).split("-").map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      return {
+        from: `${y}-${String(m).padStart(2, "0")}-01`,
+        to: `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`
+      };
+    }
+
+    function getDatesBetween(fromStr, toStr) {
+      const dates = [];
+      if (!fromStr || !toStr || fromStr > toStr) return dates;
+      let cur = fromStr;
+      let guard = 0;
+      while (cur <= toStr && guard < 93) {
+        dates.push(cur);
+        cur = addDaysStr(cur, 1);
+        guard++;
+      }
+      return dates;
+    }
+
+    function getActiveReportRange() {
+      const mode = state.reportMode || "weekly";
+      if (mode === "monthly") {
+        const monthStr = document.getElementById("adminMonthPicker").value || state.selectedMonth || getTodayStr().slice(0, 7);
+        const r = getMonthRange(monthStr);
+        const dates = getDatesBetween(r.from, r.to);
+        return {
+          mode: "monthly",
+          from: r.from,
+          to: r.to,
+          dates,
+          title: "Monthly Attendance & Salary Report",
+          periodText: `Month: ${monthStr} (${r.from} to ${r.to})`,
+          shortLabel: `Monthly (${monthStr}) • ${dates.length} days`,
+          fileSlug: `Monthly_Salary_${monthStr}`
+        };
+      }
+      let from = document.getElementById("reportFromDate").value || state.reportFromDate;
+      let to = document.getElementById("reportToDate").value || state.reportToDate;
+      if (!from || !to) {
+        const wk = getWeekRange(getTodayStr());
+        from = wk.from;
+        to = wk.to;
+      }
+      if (from > to) {
+        showToast("From Date must be on or before To Date.");
+        return null;
+      }
+      const dates = getDatesBetween(from, to);
+      if (dates.length >= 93) {
+        showToast("Showing maximum 93 days at a time to protect Firebase free quota.");
+      }
+      const isWeekly = mode === "weekly";
+      return {
+        mode,
+        from,
+        to,
+        dates,
+        title: isWeekly ? "Weekly Attendance & Salary Report" : "Custom Date Attendance & Salary Report",
+        periodText: `Period: ${from} to ${to} (${dates.length} days)`,
+        shortLabel: `${isWeekly ? "Weekly" : "Custom"}: ${from} to ${to} (${dates.length} days)`,
+        fileSlug: `${isWeekly ? "Weekly" : "Custom"}_Salary_${from}_to_${to}`
+      };
     }
 
     function formatTime12(isoOrMs) {
@@ -1199,8 +1418,23 @@
 
     // ==================== 4. PWA INSTALL & SERVICE WORKER ====================
     function setupPwa() {
-      if ("serviceWorker" in navigator && window.location.protocol === "https:") {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swRefreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadController || swRefreshing) return;
+          swRefreshing = true;
+          try { showToast("New version installed — updating app..."); } catch (e) {}
+          setTimeout(() => window.location.reload(), 600);
+        });
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+          const checkUpdate = () => reg.update().catch(() => {});
+          checkUpdate();
+          setInterval(checkUpdate, 30 * 60 * 1000);
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") checkUpdate();
+          });
+        }).catch(() => {});
       }
 
       if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
@@ -1371,7 +1605,7 @@
         state.workers = list;
 
         setDbBadge(true);
-        if (force) state.monthFetchedAt = {};
+        if (force) { state.dateFetchedAt = {}; state.monthFetchedAt = {}; }
         await fetchDateData(todayStr, true);
         if (state.selectedDate !== todayStr) {
           await fetchDateData(state.selectedDate, force);
@@ -1410,6 +1644,8 @@
 
         if (sessionDoc.exists) {
           state.dailySessions[dateStr] = sessionDoc.data();
+        } else {
+          delete state.dailySessions[dateStr];
         }
         const map = {};
         logsSnap.forEach((doc) => {
@@ -2112,11 +2348,12 @@
         showToast("No workers to export — add staff first.");
         return;
       }
-      await renderMonthlyReport();
+      const range = getActiveReportRange();
+      if (!range) return;
+      await renderMonthlyReport(false);
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const monthStr = document.getElementById("adminMonthPicker").value || state.selectedMonth;
-      const rows = computeMonthlyStats(monthStr);
+      const rows = computePeriodStats(range.dates);
       const totalPayroll = rows.reduce((sum, r) => sum + r.estSalary, 0);
 
       doc.setFont("helvetica", "bold");
@@ -2127,10 +2364,15 @@
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(71, 85, 105);
-      doc.text(`Monthly Attendance & Salary Report — Month: ${monthStr}`, 14, 22);
+      doc.text(`${range.title} — ${range.periodText}`, 14, 22);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(15, 23, 42);
       doc.text(`Total Workers: ${rows.length}   |   Estimated Total Payroll: Rs. ${totalPayroll.toLocaleString("en-IN")}`, 14, 29);
+
+      const totalPres = rows.reduce((s, r) => s + r.presentDays, 0);
+      const totalHalf = rows.reduce((s, r) => s + r.halfDays, 0);
+      const totalPermCut = rows.reduce((s, r) => s + r.permDeduct, 0);
+      const totalOtAmt = rows.reduce((s, r) => s + r.otAmount, 0);
 
       const bodyRows = rows.map((r, idx) => [
         String(idx + 1),
@@ -2144,10 +2386,24 @@
         "" // Empty last column for owner's handwritten adjustments/advance/signature
       ]);
 
+      const footRows = [[
+        "",
+        "TOTAL",
+        String(totalPres),
+        String(totalHalf),
+        "",
+        totalPermCut > 0 ? `-Rs.${totalPermCut}` : "--",
+        totalOtAmt > 0 ? `+Rs.${totalOtAmt}` : "--",
+        `Rs. ${totalPayroll.toLocaleString("en-IN")}`,
+        ""
+      ]];
+
       doc.autoTable({
         startY: 34,
         head: [["#", "Worker", "Pres.", "Half", "Late", "Perm / Cut", "OT", "Est. Salary", "Owner Remarks / Changes"]],
         body: bodyRows,
+        foot: footRows,
+        footStyles: { fillColor: [238, 242, 255], textColor: [30, 27, 75], fontStyle: "bold" },
         theme: "grid",
         styles: { fontSize: 8, cellPadding: 2.5, valign: "middle", lineColor: [180, 190, 205], lineWidth: 0.25 },
         headStyles: { fillColor: [30, 27, 75], textColor: 255, fontStyle: "bold" },
@@ -2184,8 +2440,8 @@
         doc.text(`Page ${p} of ${pageCount}`, 196, 291, { align: "right" });
       }
 
-      doc.save(`Monthly_Report_${monthStr}.pdf`);
-      showToast(`Monthly_Report_${monthStr}.pdf (A4) downloaded!`);
+      doc.save(`${range.fileSlug}.pdf`);
+      showToast(`${range.fileSlug}.pdf (A4) downloaded!`);
     }
 
     // ==================== 8. CAMERA & FACE AI ====================
@@ -2575,21 +2831,88 @@
         .join("");
     }
 
+    function setReportMode(mode) {
+      state.reportMode = mode;
+      const btnMap = {
+        weekly: "btnReportModeWeekly",
+        custom: "btnReportModeCustom",
+        monthly: "btnReportModeMonthly"
+      };
+      document.querySelectorAll(".report-mode-btn").forEach((b) => {
+        b.className = "report-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+      });
+      const activeBtn = document.getElementById(btnMap[mode]);
+      if (activeBtn) {
+        activeBtn.className = "report-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition";
+      }
+
+      const rangeBar = document.getElementById("reportDateRangeBar");
+      const weeklyNav = document.getElementById("weeklyQuickNav");
+      const monthBar = document.getElementById("reportMonthBar");
+
+      if (mode === "monthly") {
+        rangeBar.classList.add("hidden");
+        monthBar.classList.remove("hidden");
+        const mPicker = document.getElementById("adminMonthPicker");
+        if (!mPicker.value) mPicker.value = state.selectedMonth || getTodayStr().slice(0, 7);
+      } else {
+        rangeBar.classList.remove("hidden");
+        monthBar.classList.add("hidden");
+        if (mode === "weekly") {
+          weeklyNav.classList.remove("hidden");
+          if (!state.reportFromDate || !state.reportToDate) {
+            const wk = getWeekRange(getTodayStr());
+            state.reportFromDate = wk.from;
+            state.reportToDate = wk.to;
+          }
+        } else {
+          weeklyNav.classList.add("hidden");
+          if (!state.reportFromDate || !state.reportToDate) {
+            const wk = getWeekRange(getTodayStr());
+            state.reportFromDate = wk.from;
+            state.reportToDate = wk.to;
+          }
+        }
+        document.getElementById("reportFromDate").value = state.reportFromDate;
+        document.getElementById("reportToDate").value = state.reportToDate;
+      }
+      renderMonthlyReport(false);
+    }
+
     async function renderMonthlyReport(forceFetch = false) {
-      const monthStr = document.getElementById("adminMonthPicker").value || state.selectedMonth;
-      state.selectedMonth = monthStr;
+      // Ensure default weekly inputs are populated
+      if (!state.reportFromDate || !state.reportToDate) {
+        const wk = getWeekRange(getTodayStr());
+        state.reportFromDate = wk.from;
+        state.reportToDate = wk.to;
+        const fromEl = document.getElementById("reportFromDate");
+        const toEl = document.getElementById("reportToDate");
+        if (fromEl && !fromEl.value) fromEl.value = wk.from;
+        if (toEl && !toEl.value) toEl.value = wk.to;
+      }
 
-      const lastMonthFetch = state.monthFetchedAt[monthStr] || 0;
-      const needsFetch = forceFetch || !lastMonthFetch || Date.now() - lastMonthFetch > ECO_SYNC_TTL_MS;
+      const range = getActiveReportRange();
+      if (!range) return;
 
-      if (firebaseLive && db && needsFetch) {
-        const [y, m] = monthStr.split("-").map(Number);
-        const daysInMonth = new Date(y, m, 0).getDate();
-        const promises = [];
-        for (let d = 1; d <= daysInMonth; d++) {
-          const ds = `${monthStr}-${String(d).padStart(2, "0")}`;
-          if (ds > getTodayStr()) break;
-          promises.push(
+      if (range.mode === "monthly") {
+        state.selectedMonth = document.getElementById("adminMonthPicker").value || state.selectedMonth;
+      } else {
+        state.reportFromDate = range.from;
+        state.reportToDate = range.to;
+      }
+
+      // Eco-Sync: fetch only dates <= today that are uncached or past 10-min TTL
+      if (firebaseLive && db) {
+        const todayStr = getTodayStr();
+        const now = Date.now();
+        const toFetch = range.dates.filter((ds) => {
+          if (ds > todayStr) return false;
+          const last = state.dateFetchedAt[ds] || 0;
+          return forceFetch || !last || now - last > ECO_SYNC_TTL_MS;
+        });
+
+        if (toFetch.length > 0) {
+          const promises = toFetch.map((ds) =>
             db
               .collection("attendance")
               .doc(ds)
@@ -2603,22 +2926,31 @@
                 } else {
                   delete state.dailyLogs[ds];
                 }
+                state.dateFetchedAt[ds] = Date.now();
               })
               .catch(() => {})
           );
+          await Promise.all(promises);
+          saveLocalCache();
         }
-        await Promise.all(promises);
-        state.monthFetchedAt[monthStr] = Date.now();
-        saveLocalCache();
       }
 
       const tbody = document.getElementById("monthlyReportTbody");
+      const labelEl = document.getElementById("reportPeriodLabel");
+      const totalEl = document.getElementById("reportTotalPayroll");
+
       if (state.workers.length === 0) {
+        if (labelEl) labelEl.textContent = range.shortLabel;
+        if (totalEl) totalEl.textContent = "Total Payroll: ₹0";
         tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400">No workers found.</td></tr>';
         return;
       }
 
-      const rows = computeMonthlyStats(monthStr);
+      const rows = computePeriodStats(range.dates);
+      const totalPayroll = rows.reduce((sum, r) => sum + r.estSalary, 0);
+      if (labelEl) labelEl.textContent = range.shortLabel;
+      if (totalEl) totalEl.textContent = `Total Payroll: ₹${totalPayroll.toLocaleString("en-IN")}`;
+
       tbody.innerHTML = rows
         .map(
           (r) => `
@@ -2643,7 +2975,8 @@
         .join("");
     }
 
-    function computeMonthlyStats(monthStr) {
+    function computePeriodStats(datesList) {
+      const dateSet = Array.isArray(datesList) ? datesList : [];
       return state.workers.map((w) => {
         let presentDays = 0;
         let halfDays = 0;
@@ -2654,9 +2987,10 @@
         let permHours = 0;
         let permDeduct = 0;
 
-        Object.keys(state.dailyLogs).forEach((ds) => {
-          if (!ds.startsWith(monthStr)) return;
-          const log = state.dailyLogs[ds][w.id];
+        dateSet.forEach((ds) => {
+          const dayMap = state.dailyLogs[ds];
+          if (!dayMap) return;
+          const log = dayMap[w.id];
           if (!log) return;
           if (log.inTime) {
             if (log.status === "Half-Day") halfDays++;
@@ -2723,15 +3057,23 @@
                   <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">${escapeHtml(w.role)}</span>
                 </div>
                 <p class="text-[11px] text-slate-500 mt-0.5 font-mono">₹${w.dailyWage || 0}/day ${w.phone ? `• ${escapeHtml(w.phone)}` : ""}</p>
-                <div class="mt-1.5">
+                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                   ${
                     hasFace
-                      ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Face AI Enrolled ✓</span>'
-                      : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">Face Not Enrolled — Edit to Add</span>'
+                      ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Face AI ✓</span>'
+                      : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">No Face</span>'
+                  }
+                  ${
+                    w.loginId && w.loginPin
+                      ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono font-semibold">ID: ${escapeHtml(w.loginId)}</span>`
+                      : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">No Login</span>'
                   }
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-share-worker="${escapeHtml(w.id)}" class="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700" title="Share Login via WhatsApp">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                </button>
                 <button type="button" data-edit-worker="${escapeHtml(w.id)}" class="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700" title="Edit">
                   <i data-lucide="pencil" class="w-4 h-4"></i>
                 </button>
@@ -2755,13 +3097,169 @@
       document.getElementById("setAutoOpen").value = String(state.settings.autoOpenOnFirstScan !== false);
     }
 
+
+    function updateLeavePendingBadge() {
+      const badge = document.getElementById("leavePendingBadge");
+      if (!badge) return;
+      const pendingCount = (state.leaveRequests || []).filter((r) => (r.status || "pending") === "pending").length;
+      if (pendingCount > 0) {
+        badge.textContent = String(pendingCount);
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    async function loadLeaveRequestsFromCloud(force = false) {
+      if (!db || !state.cloudConnected) return;
+      const now = Date.now();
+      if (!force && state.leavesFetchedAt && now - state.leavesFetchedAt < 5 * 60 * 1000) {
+        updateLeavePendingBadge();
+        return;
+      }
+      try {
+        const snap = await db.collection("leaveRequests").get();
+        const list = [];
+        snap.forEach((doc) => list.push({ id: doc.id, ...doc.data() }));
+        list.sort((a, b) => {
+          const sa = (a.status || "pending") === "pending" ? 0 : 1;
+          const sb = (b.status || "pending") === "pending" ? 0 : 1;
+          if (sa !== sb) return sa - sb;
+          return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+        });
+        state.leaveRequests = list;
+        state.leavesFetchedAt = Date.now();
+        updateLeavePendingBadge();
+      } catch (e) {}
+    }
+
+    async function decideLeaveRequest(reqId, decision, note) {
+      if (!db || !state.cloudConnected) {
+        showToast("Cloud connection required to update leave request.");
+        return;
+      }
+      const decidedBy = state.loggedInRole === "superadmin" ? "Super Admin" : "Shop Owner";
+      const patch = {
+        status: decision,
+        ownerNote: String(note || "").trim(),
+        decidedAt: Date.now(),
+        decidedBy
+      };
+      try {
+        await db.collection("leaveRequests").doc(reqId).update(patch);
+        const idx = state.leaveRequests.findIndex((r) => r.id === reqId);
+        if (idx >= 0) state.leaveRequests[idx] = { ...state.leaveRequests[idx], ...patch };
+        updateLeavePendingBadge();
+        renderLeavesAdmin();
+        showToast(decision === "approved" ? "Leave request approved!" : "Leave request rejected.");
+      } catch (e) {
+        showToast("Failed to update leave request.");
+      }
+    }
+
+    async function deleteLeaveRequestAdmin(reqId) {
+      if (!db || !state.cloudConnected) return;
+      if (!window.confirm("Delete this leave request record?")) return;
+      try {
+        await db.collection("leaveRequests").doc(reqId).delete();
+        state.leaveRequests = state.leaveRequests.filter((r) => r.id !== reqId);
+        updateLeavePendingBadge();
+        renderLeavesAdmin();
+        showToast("Leave request deleted.");
+      } catch (e) {
+        showToast("Unable to delete leave request.");
+      }
+    }
+
+    function renderLeavesAdmin() {
+      updateLeavePendingBadge();
+      const box = document.getElementById("adminLeavesList");
+      if (!box) return;
+      const filter = state.leaveFilter || "pending";
+      const list = (state.leaveRequests || []).filter((r) => filter === "all" || (r.status || "pending") === filter);
+      if (!list.length) {
+        box.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">No ${escapeHtml(filter)} leave requests found.</p>`;
+        return;
+      }
+      box.innerHTML = list.map((r) => {
+        const st = r.status || "pending";
+        const badgeCls = st === "approved"
+          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+          : st === "rejected"
+            ? "bg-rose-100 text-rose-800 border-rose-200"
+            : "bg-amber-100 text-amber-800 border-amber-200";
+        const dateText = r.fromDate === r.toDate ? escapeHtml(r.fromDate || "") : `${escapeHtml(r.fromDate || "")} to ${escapeHtml(r.toDate || "")}`;
+        const createdLabel = r.createdAt ? new Date(r.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+        const noteVal = escapeHtml(r.ownerNote || "");
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-slate-900 text-sm">${escapeHtml(r.workerName || "Worker")} <span class="text-[11px] font-medium text-slate-500">(${escapeHtml(r.workerRole || "Staff")})</span></p>
+                <p class="text-xs font-semibold text-indigo-700 mt-0.5">${dateText} • ${Number(r.days || 1)} day(s) • ${escapeHtml(r.leaveType || "Full Day")}</p>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${badgeCls}">${escapeHtml(st)}</span>
+            </div>
+            <p class="text-slate-700 bg-white border border-slate-200 rounded-lg p-2.5"><span class="font-semibold text-slate-500">Reason:</span> ${escapeHtml(r.reason || "-")}</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span>Submitted: ${escapeHtml(createdLabel)}</span>
+              ${r.decidedBy ? `<span>Decided by ${escapeHtml(r.decidedBy)}</span>` : ""}
+            </div>
+            ${st === "pending" ? `
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <input type="text" data-leave-note="${escapeHtml(r.id)}" value="${noteVal}" placeholder="Optional owner remark..." class="flex-1 min-w-[160px] px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs" />
+                <button type="button" data-leave-approve="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">Approve</button>
+                <button type="button" data-leave-reject="${escapeHtml(r.id)}" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition">Reject</button>
+              </div>
+            ` : `
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span class="text-[11px] text-slate-600">${r.ownerNote ? `<b>Owner Note:</b> ${noteVal}` : "No owner remark"}</span>
+                <button type="button" data-leave-delete="${escapeHtml(r.id)}" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-rose-100 hover:text-rose-700 text-slate-600 font-semibold text-[11px] transition">Delete</button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("[data-leave-approve]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-leave-approve");
+          const noteEl = box.querySelector(`[data-leave-note="${id}"]`);
+          btn.disabled = true;
+          const rejBtn = box.querySelector(`[data-leave-reject="${id}"]`);
+          if (rejBtn) rejBtn.disabled = true;
+          await decideLeaveRequest(id, "approved", noteEl ? noteEl.value : "");
+        });
+      });
+      box.querySelectorAll("[data-leave-reject]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-leave-reject");
+          const noteEl = box.querySelector(`[data-leave-note="${id}"]`);
+          btn.disabled = true;
+          const appBtn = box.querySelector(`[data-leave-approve="${id}"]`);
+          if (appBtn) appBtn.disabled = true;
+          await decideLeaveRequest(id, "rejected", noteEl ? noteEl.value : "");
+        });
+      });
+      box.querySelectorAll("[data-leave-delete]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteLeaveRequestAdmin(btn.getAttribute("data-leave-delete")));
+      });
+    }
+
     function renderSuperAdminForm() {
       document.getElementById("supServiceStatus").value = state.settings.serviceStatus || "active";
       document.getElementById("supProviderContact").value = state.settings.serviceProviderContact || "Service Provider";
       document.getElementById("supOwnerUser").value = state.settings.ownerUsername || "owner";
-      document.getElementById("supOwnerPass").value = state.settings.ownerPassword || "1234";
+      const op = document.getElementById("supOwnerPass");
+      op.value = state.settings.ownerPassword || "1234";
+      op.type = "password";
+      document.getElementById("btnToggleSupOwnerPass").textContent = "Show";
       document.getElementById("supAdminUser").value = state.settings.superAdminUsername || "superadmin";
-      document.getElementById("supAdminPass").value = state.settings.superAdminPassword || "9999";
+      const ap = document.getElementById("supAdminPass");
+      ap.value = state.settings.superAdminPassword || "attendance1234#";
+      ap.type = "password";
+      document.getElementById("btnToggleSupAdminPass").textContent = "Show";
+      document.getElementById("supQuickOwnerPass").value = "";
     }
 
     // ==================== 10. NAVIGATION & MODALS ====================
@@ -2792,23 +3290,26 @@
       const userInput = document.getElementById("loginUsername");
       document.getElementById("adminPinError").classList.add("hidden");
 
+      const passInput = document.getElementById("loginPassword");
+      userInput.value = "";
+      if (passInput) passInput.value = "";
       if (role === "superadmin") {
         superBtn.className = "py-2 rounded-lg text-xs font-bold bg-purple-700 text-white shadow-sm transition";
         ownerBtn.className = "py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
-        userInput.value = state.settings.superAdminUsername || "superadmin";
+        userInput.placeholder = "Enter username";
       } else {
         ownerBtn.className = "py-2 rounded-lg text-xs font-bold bg-white text-indigo-900 shadow-sm transition";
         superBtn.className = "py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
-        userInput.value = state.settings.ownerUsername || "owner";
+        userInput.placeholder = "Enter username";
       }
     }
 
     function switchAdminSubTab(tab) {
-      ["adminDailyView", "adminMonthlyView", "adminWorkersView", "adminSuperView"].forEach((id) =>
+      ["adminDailyView", "adminMonthlyView", "adminWorkersView", "adminLeavesView", "adminSuperView"].forEach((id) =>
         document.getElementById(id).classList.add("hidden")
       );
       document.querySelectorAll(".admin-sub-btn").forEach((b) => {
-        b.className = "admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition";
+        b.className = "admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition inline-flex items-center gap-1.5";
       });
 
       if (state.loggedInRole !== "superadmin") {
@@ -2830,6 +3331,10 @@
         document.getElementById("adminWorkersView").classList.remove("hidden");
         document.getElementById("subTabWorkers").className = "admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition";
         renderWorkersAdmin();
+      } else if (tab === "leaves") {
+        document.getElementById("adminLeavesView").classList.remove("hidden");
+        document.getElementById("subTabLeaves").className = "admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition inline-flex items-center gap-1.5";
+        loadLeaveRequestsFromCloud(false).then(() => renderLeavesAdmin());
       } else if (tab === "super" && state.loggedInRole === "superadmin") {
         document.getElementById("adminSuperView").classList.remove("hidden");
         document.getElementById("subTabSuper").className = "admin-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-700 text-white transition";
@@ -2845,6 +3350,8 @@
       document.getElementById("wRole").value = worker ? worker.role : "Sales";
       document.getElementById("wPhone").value = worker ? worker.phone || "" : "";
       document.getElementById("wWage").value = worker ? toNum(worker.dailyWage, 500) : 500;
+      document.getElementById("wLoginId").value = worker ? worker.loginId || "" : "";
+      document.getElementById("wLoginPin").value = worker ? worker.loginPin || "" : "";
       document.getElementById("wFaceStatus").textContent = state.pendingFaceDescriptor ? "Face AI Enrolled ✓" : "Not Enrolled";
       document.getElementById("workerModal").classList.remove("hidden");
       lucide.createIcons();
@@ -2883,7 +3390,7 @@
 
         const isSuper =
           user === String(state.settings.superAdminUsername || "superadmin").toLowerCase() &&
-          pass === String(state.settings.superAdminPassword || "9999");
+          pass === String(state.settings.superAdminPassword || "attendance1234#");
 
         const isOwner =
           user === String(state.settings.ownerUsername || "owner").toLowerCase() &&
@@ -2922,11 +3429,18 @@
 
         renderAll();
         switchAdminSubTab("daily");
+        loadLeaveRequestsFromCloud(true).then(() => renderLeavesAdmin());
         showToast(state.loggedInRole === "superadmin" ? "Signed in as Super Admin" : "Signed in as Shop Owner");
       });
 
       document.getElementById("adminLockBtn").addEventListener("click", () => {
         state.loggedInRole = null;
+        state.leaveRequests = [];
+        state.leavesFetchedAt = 0;
+        updateLeavePendingBadge();
+        document.getElementById("loginUsername").value = "";
+        document.getElementById("loginPassword").value = "";
+        document.getElementById("adminPinError").classList.add("hidden");
         document.getElementById("adminContent").classList.add("hidden");
         document.getElementById("adminLockBox").classList.remove("hidden");
         renderAll();
@@ -2960,6 +3474,23 @@
       document.getElementById("subTabDaily").addEventListener("click", () => switchAdminSubTab("daily"));
       document.getElementById("subTabMonthly").addEventListener("click", () => switchAdminSubTab("monthly"));
       document.getElementById("subTabWorkers").addEventListener("click", () => switchAdminSubTab("workers"));
+      document.getElementById("subTabLeaves").addEventListener("click", () => switchAdminSubTab("leaves"));
+      document.getElementById("btnRefreshLeaves").addEventListener("click", async () => {
+        await loadLeaveRequestsFromCloud(true);
+        renderLeavesAdmin();
+        showToast("Leave requests refreshed!");
+      });
+      ["Pending", "Approved", "Rejected", "All"].forEach((lbl) => {
+        const key = lbl.toLowerCase();
+        document.getElementById("leaveFilter" + lbl).addEventListener("click", () => {
+          state.leaveFilter = key;
+          document.querySelectorAll(".leave-filter-btn").forEach((b) => {
+            b.className = "leave-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+          });
+          document.getElementById("leaveFilter" + lbl).className = "leave-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition";
+          renderLeavesAdmin();
+        });
+      });
       document.getElementById("subTabSuper").addEventListener("click", () => switchAdminSubTab("super"));
 
       // Dynamic Shop Open / Close / Edit Session
@@ -3481,6 +4012,71 @@
         copyText(msg);
       });
 
+      // Daily quick navigation buttons (Prev Day / Next Day / Today)
+      async function jumpDailyDate(newDateStr) {
+        state.selectedDate = newDateStr;
+        document.getElementById("adminDatePicker").value = newDateStr;
+        await fetchDateData(newDateStr, false);
+        renderDailyAdmin();
+      }
+      document.getElementById("btnDailyPrevDay").addEventListener("click", () => {
+        jumpDailyDate(addDaysStr(state.selectedDate || getTodayStr(), -1));
+      });
+      document.getElementById("btnDailyNextDay").addEventListener("click", () => {
+        jumpDailyDate(addDaysStr(state.selectedDate || getTodayStr(), 1));
+      });
+      document.getElementById("btnDailyToday").addEventListener("click", () => {
+        jumpDailyDate(getTodayStr());
+      });
+
+      // Weekly / Custom / Monthly Report Mode & Date Listeners
+      document.getElementById("btnReportModeWeekly").addEventListener("click", () => setReportMode("weekly"));
+      document.getElementById("btnReportModeCustom").addEventListener("click", () => setReportMode("custom"));
+      document.getElementById("btnReportModeMonthly").addEventListener("click", () => setReportMode("monthly"));
+
+      document.getElementById("btnPrevWeek").addEventListener("click", () => {
+        const curFrom = document.getElementById("reportFromDate").value || state.reportFromDate || getWeekRange(getTodayStr()).from;
+        const newFrom = addDaysStr(curFrom, -7);
+        const newTo = addDaysStr(newFrom, 6);
+        state.reportFromDate = newFrom;
+        state.reportToDate = newTo;
+        document.getElementById("reportFromDate").value = newFrom;
+        document.getElementById("reportToDate").value = newTo;
+        renderMonthlyReport(false);
+      });
+      document.getElementById("btnThisWeek").addEventListener("click", () => {
+        const wk = getWeekRange(getTodayStr());
+        state.reportFromDate = wk.from;
+        state.reportToDate = wk.to;
+        document.getElementById("reportFromDate").value = wk.from;
+        document.getElementById("reportToDate").value = wk.to;
+        renderMonthlyReport(false);
+      });
+      document.getElementById("btnNextWeek").addEventListener("click", () => {
+        const curFrom = document.getElementById("reportFromDate").value || state.reportFromDate || getWeekRange(getTodayStr()).from;
+        const newFrom = addDaysStr(curFrom, 7);
+        const newTo = addDaysStr(newFrom, 6);
+        state.reportFromDate = newFrom;
+        state.reportToDate = newTo;
+        document.getElementById("reportFromDate").value = newFrom;
+        document.getElementById("reportToDate").value = newTo;
+        renderMonthlyReport(false);
+      });
+      document.getElementById("reportFromDate").addEventListener("change", () => {
+        const val = document.getElementById("reportFromDate").value;
+        state.reportFromDate = val;
+        if (state.reportMode === "weekly" && val) {
+          const autoTo = addDaysStr(val, 6);
+          state.reportToDate = autoTo;
+          document.getElementById("reportToDate").value = autoTo;
+        }
+        renderMonthlyReport(false);
+      });
+      document.getElementById("reportToDate").addEventListener("change", () => {
+        state.reportToDate = document.getElementById("reportToDate").value;
+        renderMonthlyReport(false);
+      });
+
       document.getElementById("adminMonthPicker").addEventListener("change", () => renderMonthlyReport(false));
       document.getElementById("btnRefreshMonthly").addEventListener("click", () => renderMonthlyReport(true));
       document.getElementById("btnExportCsv").addEventListener("click", async () => {
@@ -3488,12 +4084,14 @@
           showToast("No workers to export.");
           return;
         }
+        const range = getActiveReportRange();
+        if (!range) return;
         await renderMonthlyReport(false);
-        const monthStr = document.getElementById("adminMonthPicker").value || state.selectedMonth;
-        const rows = computeMonthlyStats(monthStr);
-        const header = ["Name", "Role", "Daily Wage (INR)", "Present Days", "Half Days", "Late Days", "Total Late Mins", "Permission Hours", "Permission Deduction (INR)", "Manual OT Hours", "Manual OT Amount (INR)", "Estimated Salary (INR)", "Owner Remarks"];
+        const rows = computePeriodStats(range.dates);
+        const header = ["Period", "Name", "Role", "Daily Wage (INR)", "Present Days", "Half Days", "Late Days", "Total Late Mins", "Permission Hours", "Permission Deduction (INR)", "Manual OT Hours", "Manual OT Amount (INR)", "Estimated Salary (INR)", "Owner Remarks"];
         const lines = [header.join(",")].concat(
           rows.map((r) => [
+            `"${range.from} to ${range.to}"`,
             `"${String(r.name || "").replace(/"/g, '""')}"`,
             `"${String(r.role || "").replace(/"/g, '""')}"`,
             r.dailyWage,
@@ -3513,12 +4111,12 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `attendance_${monthStr}.csv`;
+        a.download = `${range.fileSlug}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast(`Downloaded attendance_${monthStr}.csv`);
+        showToast(`Downloaded ${range.fileSlug}.csv`);
       });
 
       document.getElementById("superAdminForm").addEventListener("submit", async (e) => {
@@ -3530,9 +4128,45 @@
           ownerUsername: document.getElementById("supOwnerUser").value.trim() || "owner",
           ownerPassword: document.getElementById("supOwnerPass").value.trim() || "1234",
           superAdminUsername: document.getElementById("supAdminUser").value.trim() || "superadmin",
-          superAdminPassword: document.getElementById("supAdminPass").value.trim() || "9999"
+          superAdminPassword: document.getElementById("supAdminPass").value.trim() || "attendance1234#"
         });
         showToast("Super Admin settings saved!");
+      });
+
+      function bindPassToggle(btnId, inputId) {
+        const btn = document.getElementById(btnId);
+        const inp = document.getElementById(inputId);
+        if (!btn || !inp) return;
+        btn.addEventListener("click", () => {
+          const hidden = inp.type === "password";
+          inp.type = hidden ? "text" : "password";
+          btn.textContent = hidden ? "Hide" : "Show";
+        });
+      }
+      bindPassToggle("btnToggleSupOwnerPass", "supOwnerPass");
+      bindPassToggle("btnToggleSupAdminPass", "supAdminPass");
+
+      document.getElementById("btnSetNewOwnerPass").addEventListener("click", async () => {
+        if (state.loggedInRole !== "superadmin") return;
+        const inp = document.getElementById("supQuickOwnerPass");
+        const newPass = inp.value.trim();
+        if (newPass.length < 4) {
+          showToast("Enter at least 4 characters for the new Owner password.");
+          return;
+        }
+        await saveSettingsToDb({ ownerPassword: newPass });
+        document.getElementById("supOwnerPass").value = newPass;
+        inp.value = "";
+        showToast("Shop Owner password updated successfully!");
+      });
+
+      document.getElementById("btnResetOwnerPassDefault").addEventListener("click", async () => {
+        if (state.loggedInRole !== "superadmin") return;
+        if (!window.confirm("Reset Shop Owner password back to default (1234)?")) return;
+        await saveSettingsToDb({ ownerPassword: "1234" });
+        document.getElementById("supOwnerPass").value = "1234";
+        document.getElementById("supQuickOwnerPass").value = "";
+        showToast("Shop Owner password reset to 1234!");
       });
 
       document.getElementById("btnCopyKioskLink").addEventListener("click", () => {
@@ -3544,7 +4178,7 @@
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v13",
+          version: "v23",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
@@ -3581,10 +4215,85 @@
         showToast("Worker deleted.");
       });
 
+      function getWorkerPortalUrl() {
+        if (window.location.protocol.startsWith("http")) {
+          const base = `${window.location.origin}${window.location.pathname}`;
+          return base.replace(/index\.html$/i, "").replace(/\/?$/, "/") + "worker.html";
+        }
+        return "https://attendanceinfoservice-cpu.github.io/-theiva-shop/worker.html";
+      }
+
+      function shareWorkerCredentialsWhatsApp(name, phone, loginId, loginPin) {
+        if (!loginId || !loginPin) {
+          showToast("Set Worker User ID and Password first, then share.");
+          return;
+        }
+        const url = getWorkerPortalUrl();
+        const shop = state.settings.shopName || "Theiva Textile Shop";
+        const text =
+          `*${shop} — Staff Attendance & Salary Ledger*\n\n` +
+          `Hello *${name}*,\n` +
+          `Check your daily attendance & weekly salary using your staff login below:\n\n` +
+          `*Worker Login Link:*\n${url}\n\n` +
+          `*User ID:* ${loginId}\n` +
+          `*Password:* ${loginPin}\n\n` +
+          `Tip: Open the link in Chrome and tap *Install App* to add it to your home screen.`;
+        const digits = String(phone || "").replace(/\D/g, "");
+        let waNum = "";
+        if (digits.length === 10) waNum = "91" + digits;
+        else if (digits.length > 10) waNum = digits;
+        const waUrl = waNum
+          ? `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`
+          : `https://wa.me/?text=${encodeURIComponent(text)}`;
+        window.open(waUrl, "_blank", "noopener");
+      }
+
+      document.getElementById("btnCopyWorkerPortalLink").addEventListener("click", () => {
+        copyText(getWorkerPortalUrl());
+      });
+
+      document.getElementById("btnGenWorkerCreds").addEventListener("click", () => {
+        const rawName = document.getElementById("wName").value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+        const prefix = (rawName || "staff").slice(0, 8);
+        const suffix = String(Math.floor(10 + Math.random() * 89));
+        let candidate = `${prefix}${suffix}`;
+        const blocked = new Set([
+          "owner",
+          "superadmin",
+          String(state.settings.ownerUsername || "owner").trim().toLowerCase(),
+          String(state.settings.superAdminUsername || "superadmin").trim().toLowerCase(),
+          ...state.workers.map((x) => String(x.loginId || "").trim().toLowerCase())
+        ]);
+        if (blocked.has(candidate)) {
+          candidate = `${prefix}${String(Math.floor(100 + Math.random() * 899))}`;
+        }
+        const pin = String(Math.floor(1000 + Math.random() * 9000));
+        document.getElementById("wLoginId").value = candidate;
+        document.getElementById("wLoginPin").value = pin;
+        showToast("Generated User ID & PIN — tap Save Worker!");
+      });
+
+      document.getElementById("btnModalShareWa").addEventListener("click", () => {
+        const name = document.getElementById("wName").value.trim() || "Worker";
+        const phone = document.getElementById("wPhone").value.trim();
+        const loginId = document.getElementById("wLoginId").value.trim().toLowerCase();
+        const loginPin = document.getElementById("wLoginPin").value.trim();
+        if (!loginId || !loginPin) {
+          showToast("Set Worker User ID and Password first, then share.");
+          return;
+        }
+        shareWorkerCredentialsWhatsApp(name, phone, loginId, loginPin);
+        showToast("Remember to tap Save Worker so this login activates!");
+      });
+
       document.getElementById("adminWorkersGrid").addEventListener("click", (e) => {
+        const shareBtn = e.target.closest("[data-share-worker]");
         const editBtn = e.target.closest("[data-edit-worker]");
         const delBtn = e.target.closest("[data-del-worker]");
-        if (editBtn) {
+        if (shareBtn) {
+          const w = state.workers.find((x) => x.id === shareBtn.dataset.shareWorker);
+          if (w) shareWorkerCredentialsWhatsApp(w.name, w.phone, w.loginId, w.loginPin);
+        } else if (editBtn) {
           const w = state.workers.find((x) => x.id === editBtn.dataset.editWorker);
           if (w) openWorkerModal(w);
         } else if (delBtn) {
@@ -3662,12 +4371,37 @@
           showToast("Please enter a valid worker name.");
           return;
         }
+        const loginId = document.getElementById("wLoginId").value.trim().toLowerCase();
+        const loginPin = document.getElementById("wLoginPin").value.trim();
+        if ((loginId && !loginPin) || (!loginId && loginPin)) {
+          showToast("Enter both Worker User ID and Password, or leave both blank.");
+          return;
+        }
+        if (loginId) {
+          const reserved = [
+            "owner",
+            "superadmin",
+            String(state.settings.ownerUsername || "owner").trim().toLowerCase(),
+            String(state.settings.superAdminUsername || "superadmin").trim().toLowerCase()
+          ];
+          if (reserved.includes(loginId)) {
+            showToast("Cannot use Admin/Owner username as a Worker User ID.");
+            return;
+          }
+          const dup = state.workers.find((x) => x.id !== existingId && String(x.loginId || "").trim().toLowerCase() === loginId);
+          if (dup) {
+            showToast(`User ID "${loginId}" is already used by ${dup.name}.`);
+            return;
+          }
+        }
         const worker = {
           id: existingId || "w_" + Date.now(),
           name: cleanName,
           role: document.getElementById("wRole").value,
           phone: document.getElementById("wPhone").value.trim(),
           dailyWage: Math.max(0, toNum(document.getElementById("wWage").value, 500)),
+          loginId,
+          loginPin,
           faceDescriptor: state.pendingFaceDescriptor || null
         };
         await saveWorkerToDb(worker);
