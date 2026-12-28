@@ -7,9 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Theiva Attendance" />
-  <title>Theiva Shop Attendance v9 — Offline Sync Queue, Manual OT &amp; Morning Permission PWA</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Theiva Shop Attendance v11 — Audited Kiosk Green Tick, 5s Auto-Next &amp; Anti-Spam Voice PWA</title>
+  <!-- PWA_MANIFEST_TAG -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -36,7 +35,7 @@
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     body.shop-bg {
-      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.56) 100%), url("./bg-shop.jpg");
+      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.56) 100%), url("__BG_URL__");
       background-size: cover;
       background-position: center center;
       background-attachment: fixed;
@@ -61,7 +60,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v9</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v11</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-indigo-200">
             <span id="liveClock" class="font-mono font-semibold text-amber-300">--:--:--</span>
@@ -200,8 +199,27 @@
                 Loading Face AI...
               </div>
 
+              <!-- Big Kiosk Confirmation Overlay (Green Tick + Worker Name + 5s Countdown) -->
+              <div id="kioskResultOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center backdrop-blur-sm transition-opacity duration-200">
+                <div id="kioskOverlayIcon" class="w-20 h-20 rounded-full bg-emerald-500 text-white shadow-2xl flex items-center justify-center ring-4 ring-emerald-300/60 mb-3">
+                  <svg class="w-11 h-11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+                <p id="kioskOverlayBadge" class="px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-300/50 text-emerald-200 text-xs font-extrabold uppercase tracking-wider mb-1.5">
+                  CHECK-IN MARKED
+                </p>
+                <p id="kioskOverlayName" class="text-2xl sm:text-3xl font-extrabold text-white tracking-wide drop-shadow max-w-full truncate px-2">
+                  WORKER NAME
+                </p>
+                <p id="kioskOverlaySub" class="text-sm font-semibold text-emerald-100 mt-1">
+                  09:05 AM &bull; On Time
+                </p>
+                <div id="kioskOverlayCountdown" class="mt-4 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-white/20 text-xs font-bold text-white">
+                  Next scan in 5s...
+                </div>
+              </div>
+
               <!-- Stop Scanner Button -->
-              <button id="btnStopFaceScan" type="button" class="hidden absolute top-3 right-3 px-3 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-[11px] font-semibold">
+              <button id="btnStopFaceScan" type="button" class="hidden absolute top-3 right-3 z-30 px-3 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-[11px] font-semibold">
                 Stop Camera
               </button>
             </div>
@@ -1014,6 +1032,14 @@
       faceScanTimer: null,
       isScanningFrame: false,
       isPunching: false,
+      scanPausedUntil: 0,
+      lastWarnKey: null,
+      warnSpokenAt: {},
+      noFaceFrames: 0,
+      kioskOverlayTimer: null,
+      kioskCountdownTimer: null,
+      scannerStartToken: 0,
+      speakTimer: null,
       currentTodayStr: getTodayStr(),
       pendingDeleteWorkerId: null,
       lastCloudSyncAt: 0,
@@ -1132,11 +1158,25 @@
       if (!state.voiceEnabled) return;
       try {
         if (!("speechSynthesis" in window)) return;
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "en-IN";
-        utter.rate = 0.98;
-        window.speechSynthesis.speak(utter);
+        if (state.speakTimer) {
+          clearTimeout(state.speakTimer);
+          state.speakTimer = null;
+        }
+        const synth = window.speechSynthesis;
+        const doSpeak = () => {
+          try {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = "en-IN";
+            utter.rate = 0.98;
+            synth.speak(utter);
+          } catch (e) {}
+        };
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+          state.speakTimer = setTimeout(doSpeak, 60);
+        } else {
+          doSpeak();
+        }
       } catch (e) {}
     }
 
@@ -1713,9 +1753,14 @@
           };
           await saveDailySession(today, session);
         } else {
-          playBeep(false);
-          updateFeedback(false, "Shop Not Opened Yet", "Waiting for Shop Owner to tap Open Shop", formatTime12(nowMs));
-          speakEnglish("Shop not opened yet");
+          triggerOneTimeKioskWarn(
+            "shop_not_open",
+            "SHOP NOT OPENED",
+            "Shop Not Opened Yet",
+            "Waiting for Shop Owner to tap Open Shop",
+            "Shop not opened yet",
+            nowMs
+          );
           return;
         }
       }
@@ -1728,15 +1773,25 @@
       if (existing && existing.inTime) {
         const lastPunchMs = existing.outTime || existing.inTime;
         if (nowMs - lastPunchMs < cooldownMs) {
-          playBeep(false);
-          updateFeedback(false, `${worker.name} — Already Marked`, `Wait ${state.settings.cooldownMinutes} mins before next scan`, formatTime12(nowMs));
-          speakEnglish(`${worker.name}, already marked`);
+          triggerOneTimeKioskWarn(
+            `already:${worker.id}`,
+            "ALREADY MARKED",
+            worker.name,
+            `Already marked • Wait ${cooldownMins} min(s) before next scan`,
+            `${worker.name}, already marked`,
+            nowMs
+          );
           return;
         }
         if (existing.outTime) {
-          playBeep(false);
-          updateFeedback(false, `${worker.name} — Shift Completed`, `IN: ${formatTime12(existing.inTime)} | OUT: ${formatTime12(existing.outTime)}`, formatTime12(nowMs));
-          speakEnglish(`${worker.name}, shift already completed`);
+          triggerOneTimeKioskWarn(
+            `done:${worker.id}`,
+            "SHIFT COMPLETED",
+            worker.name,
+            `IN: ${formatTime12(existing.inTime)} | OUT: ${formatTime12(existing.outTime)}`,
+            `${worker.name}, shift already completed`,
+            nowMs
+          );
           return;
         }
 
@@ -1752,14 +1807,23 @@
           outMethod: "Face AI"
         };
         await saveAttendanceLog(today, worker.id, updated);
+        state.lastWarnKey = null;
+        state.warnSpokenAt = {};
+        state.scanPausedUntil = Date.now() + 5000;
         playBeep(true);
         updateFeedback(true, `${worker.name} — Check-Out Recorded`, `Total: ${formatDuration(calc.workMinutes)}`, formatTime12(nowMs));
         speakEnglish(`${worker.name}, Check Out recorded`);
+        showKioskResultOverlay("success", "CHECK-OUT MARKED", worker.name, `${formatTime12(nowMs)} • Total: ${formatDuration(calc.workMinutes)}`, 5);
       } else {
         if (session && session.shopCloseTime) {
-          playBeep(false);
-          updateFeedback(false, "Shop Closed for Today", `Closed at ${formatTime12(session.shopCloseTime)} — new Check-In blocked`, formatTime12(nowMs));
-          speakEnglish("Shop is already closed for today");
+          triggerOneTimeKioskWarn(
+            "shop_closed",
+            "SHOP CLOSED",
+            "Shop Closed for Today",
+            `Closed at ${formatTime12(session.shopCloseTime)} — new Check-In blocked`,
+            "Shop is already closed for today",
+            nowMs
+          );
           return;
         }
         const calc = calculateStatusAndMinutes(today, nowMs, null, existing && existing.permission ? existing.permission : null);
@@ -1780,10 +1844,14 @@
           selfie: selfie || ""
         };
         await saveAttendanceLog(today, worker.id, created);
+        state.lastWarnKey = null;
+        state.warnSpokenAt = {};
+        state.scanPausedUntil = Date.now() + 5000;
         playBeep(true);
-        const lateNote = calc.isLate ? ` (Late by ${calc.lateMinutes}m)` : " (On Time)";
-        updateFeedback(true, `${worker.name} — Check-In Recorded`, `${worker.role}${lateNote}`, formatTime12(nowMs));
+        const lateNote = calc.isLate ? `Late by ${calc.lateMinutes}m` : "On Time";
+        updateFeedback(true, `${worker.name} — Check-In Recorded`, `${worker.role} (${lateNote})`, formatTime12(nowMs));
         speakEnglish(calc.isLate ? `${worker.name}, Check In recorded, late by ${calc.lateMinutes} minutes` : `${worker.name}, Check In recorded`);
+        showKioskResultOverlay("success", "CHECK-IN MARKED", worker.name, `${formatTime12(nowMs)} • ${lateNote}`, 5);
       }
       } finally {
         state.isPunching = false;
@@ -1807,6 +1875,97 @@
         iconBox.innerHTML = '<i data-lucide="alert-circle" class="w-5 h-5"></i>';
       }
       lucide.createIcons();
+    }
+
+    function triggerOneTimeKioskWarn(warnKey, badgeText, titleName, subtitleText, spokenText, nowMs) {
+      // Suppress repeated voice & beep while the same person stays in front of the camera
+      if (state.lastWarnKey === warnKey) {
+        return;
+      }
+      state.lastWarnKey = warnKey;
+      const lastSpoken = state.warnSpokenAt[warnKey] || 0;
+      const shouldSpeak = (nowMs - lastSpoken) >= 60000;
+      updateFeedback(false, `${titleName} — ${badgeText}`, subtitleText, formatTime12(nowMs));
+      if (shouldSpeak) {
+        state.warnSpokenAt[warnKey] = nowMs;
+        playBeep(false);
+        speakEnglish(spokenText);
+        state.scanPausedUntil = Date.now() + 3000;
+        showKioskResultOverlay("warn", badgeText, titleName, subtitleText, 3);
+      }
+    }
+
+    function hideKioskResultOverlay() {
+      if (state.kioskOverlayTimer) {
+        clearTimeout(state.kioskOverlayTimer);
+        state.kioskOverlayTimer = null;
+      }
+      if (state.kioskCountdownTimer) {
+        clearInterval(state.kioskCountdownTimer);
+        state.kioskCountdownTimer = null;
+      }
+      const el = document.getElementById("kioskResultOverlay");
+      if (el) el.classList.add("hidden");
+      const pill = document.getElementById("aiStatusPill");
+      if (pill && state.faceScanTimer) {
+        pill.textContent = "Face AI Active";
+      }
+    }
+
+    function showKioskResultOverlay(type, badgeText, workerName, subText, seconds) {
+      hideKioskResultOverlay();
+      const overlay = document.getElementById("kioskResultOverlay");
+      const iconBox = document.getElementById("kioskOverlayIcon");
+      const badge = document.getElementById("kioskOverlayBadge");
+      const nameEl = document.getElementById("kioskOverlayName");
+      const subEl = document.getElementById("kioskOverlaySub");
+      const cdEl = document.getElementById("kioskOverlayCountdown");
+      const pill = document.getElementById("aiStatusPill");
+      if (!overlay) return;
+
+      if (type === "success") {
+        overlay.className = "absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center bg-emerald-950/95 backdrop-blur-sm transition-opacity duration-200";
+        iconBox.className = "w-20 h-20 rounded-full bg-emerald-500 text-white shadow-2xl flex items-center justify-center ring-4 ring-emerald-300/60 mb-3";
+        iconBox.innerHTML = '<svg class="w-11 h-11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        badge.className = "px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-300/50 text-emerald-200 text-xs font-extrabold uppercase tracking-wider mb-1.5";
+        subEl.className = "text-sm font-semibold text-emerald-100 mt-1";
+      } else {
+        overlay.className = "absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center bg-slate-950/95 backdrop-blur-sm transition-opacity duration-200";
+        iconBox.className = "w-16 h-16 rounded-full bg-amber-500 text-slate-950 shadow-xl flex items-center justify-center ring-4 ring-amber-300/50 mb-3";
+        iconBox.innerHTML = '<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+        badge.className = "px-3 py-1 rounded-full bg-amber-500/25 border border-amber-300/50 text-amber-200 text-xs font-extrabold uppercase tracking-wider mb-1.5";
+        subEl.className = "text-xs font-medium text-amber-100 mt-1 max-w-xs";
+      }
+
+      badge.textContent = badgeText;
+      nameEl.textContent = workerName;
+      subEl.textContent = subText;
+
+      let remaining = seconds;
+      const updateCd = () => {
+        if (type === "success") {
+          cdEl.textContent = `Next person scan in ${remaining}s...`;
+          if (pill) pill.textContent = `Next scan in ${remaining}s...`;
+        } else {
+          cdEl.textContent = `Please step aside (${remaining}s)`;
+        }
+      };
+      updateCd();
+
+      state.kioskCountdownTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          updateCd();
+        }
+      }, 1000);
+
+      state.kioskOverlayTimer = setTimeout(() => {
+        hideKioskResultOverlay();
+        if (type === "success") {
+          const logEl = document.getElementById("faceScanLog");
+          if (logEl) logEl.textContent = "Ready! Next worker can stand in front of the camera now.";
+        }
+      }, seconds * 1000);
     }
 
     // ==================== 7. A4 PDF REPORT GENERATORS (WITH EMPTY LAST COLUMN) ====================
@@ -2084,13 +2243,19 @@
         document.getElementById("faceScanLog").textContent = "No worker faces enrolled yet. Go to Admin → Workers → Add New Worker → Open Camera → Capture & Save Face.";
         return;
       }
+      const token = ++state.scannerStartToken;
       if (!state.cameraStream) {
         const ok = await startKioskCamera();
-        if (!ok) return;
+        if (!ok || token !== state.scannerStartToken) return;
       }
       const loaded = await ensureFaceApiLoaded();
-      if (!loaded) return;
+      if (!loaded || token !== state.scannerStartToken || !state.cameraStream) return;
 
+      const pill = document.getElementById("aiStatusPill");
+      if (pill) {
+        pill.classList.remove("hidden");
+        pill.textContent = "Face AI Active";
+      }
       document.getElementById("faceScanLog").textContent = `Scanning live against ${enrolled.length} enrolled worker face(s). Look into the oval frame.`;
 
       const labeledDescriptors = enrolled.map(
@@ -2098,10 +2263,14 @@
       );
       const matcher = new faceapi.FaceMatcher(labeledDescriptors, 0.52);
 
-      stopFaceScanLoop();
+      stopFaceScanLoop(false);
       state.isScanningFrame = false;
+      state.scanPausedUntil = 0;
+      state.lastWarnKey = null;
+      state.noFaceFrames = 0;
       state.faceScanTimer = setInterval(async () => {
         if (state.isScanningFrame || state.isPunching) return;
+        if (Date.now() < state.scanPausedUntil) return;
         const video = document.getElementById("kioskVideo");
         if (!video || video.readyState < 2) return;
         state.isScanningFrame = true;
@@ -2113,25 +2282,46 @@
           if (det) {
             const match = matcher.findBestMatch(det.descriptor);
             if (match.label !== "unknown") {
+              state.noFaceFrames = 0;
               const worker = state.workers.find((w) => w.id === match.label);
               if (worker) {
                 await recordFacePunch(worker);
               }
+            } else {
+              state.noFaceFrames += 1;
+              if (state.noFaceFrames >= 2) state.lastWarnKey = null;
             }
+          } else {
+            state.noFaceFrames += 1;
+            if (state.noFaceFrames >= 2) state.lastWarnKey = null;
           }
         } catch (e) {
         } finally {
           state.isScanningFrame = false;
         }
-      }, 1500);
+      }, 1000);
     }
 
-    function stopFaceScanLoop() {
+    function stopFaceScanLoop(invalidateToken = true) {
+      if (invalidateToken) {
+        state.scannerStartToken += 1;
+      }
       if (state.faceScanTimer) {
         clearInterval(state.faceScanTimer);
         state.faceScanTimer = null;
       }
+      if (state.speakTimer) {
+        clearTimeout(state.speakTimer);
+        state.speakTimer = null;
+      }
       state.isScanningFrame = false;
+      state.scanPausedUntil = 0;
+      state.lastWarnKey = null;
+      state.noFaceFrames = 0;
+      hideKioskResultOverlay();
+      try {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      } catch (e) {}
     }
 
     // ==================== 9. RENDER FUNCTIONS ====================
@@ -3322,7 +3512,7 @@
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v9",
+          version: "v11",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
@@ -3498,6 +3688,8 @@
             state.selectedDate = nowToday;
           }
           document.getElementById("todayDateLabel").textContent = nowToday;
+          state.warnSpokenAt = {};
+          state.lastWarnKey = null;
           fetchDateData(nowToday, true);
           renderAll();
         }
