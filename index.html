@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Theiva Attendance" />
-  <title>Theiva Shop Attendance v23 — Customer-Ready Production Release PWA</title>
+  <title>Theiva Shop Attendance v26 — Customer-Ready Production Release PWA</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -60,7 +60,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v23</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v26</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-indigo-200">
             <span id="liveClock" class="font-mono font-semibold text-amber-300">--:--:--</span>
@@ -273,7 +273,8 @@
     <!-- ==================== VIEW 2: ADMIN DASHBOARD ==================== -->
     <section id="viewAdmin" class="hidden space-y-4">
       <!-- Dual-Role Login Screen -->
-      <div id="adminLockBox" class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4 my-6">
+      <div id="adminLockBox" class="max-w-md mx-auto min-h-[calc(100dvh-120px)] flex flex-col justify-center py-6">
+        <div class="bg-white/95 backdrop-blur-sm rounded-2xl border border-white/40 shadow-xl p-6 space-y-4">
         <div class="text-center space-y-1">
           <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
             <i data-lucide="shield-check" class="w-6 h-6"></i>
@@ -308,6 +309,7 @@
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 text-center">
           Authorized Shop Owner or Service Administrator login only.
+        </div>
         </div>
       </div>
 
@@ -679,18 +681,40 @@
               <input id="setShopName" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-2 gap-3">
               <div>
                 <label for="setGraceMins" class="block font-semibold text-slate-700 mb-1">Grace After Open (mins)</label>
                 <input id="setGraceMins" type="number" min="0" max="120" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
               </div>
               <div>
-                <label for="setFullDayHours" class="block font-semibold text-slate-700 mb-1">Full Day (hrs)</label>
-                <input id="setFullDayHours" type="number" min="4" max="14" step="0.5" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
+                <label for="setLateFinePerMin" class="block font-semibold text-slate-700 mb-1">Late Fine / min (₹, Optional)</label>
+                <input id="setLateFinePerMin" type="number" min="0" max="100" step="0.5" value="0" placeholder="0 = Off" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
+                <p class="text-[10px] text-slate-500 mt-0.5">Deducted per minute after grace (leave 0 for no deduction).</p>
               </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
               <div>
-                <label for="setHalfDayHours" class="block font-semibold text-slate-700 mb-1">Half Day (hrs)</label>
-                <input id="setHalfDayHours" type="number" min="2" max="8" step="0.5" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono" />
+                <label for="setDaySplitMode" class="block font-semibold text-slate-700 mb-1">Full Day / Half Day Split Mode</label>
+                <select id="setDaySplitMode" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold">
+                  <option value="hours">Hours-Based (Full / Half Day Hours)</option>
+                  <option value="cutoff">Cutoff Time (FN / AN Split — e.g. 1:00 PM)</option>
+                </select>
+              </div>
+              <div id="splitHoursBox" class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="setFullDayHours" class="block font-semibold text-slate-700 mb-1">Full Day (hrs)</label>
+                  <input id="setFullDayHours" type="number" min="4" max="14" step="0.5" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono bg-white" />
+                </div>
+                <div>
+                  <label for="setHalfDayHours" class="block font-semibold text-slate-700 mb-1">Half Day (hrs)</label>
+                  <input id="setHalfDayHours" type="number" min="2" max="8" step="0.5" required class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono bg-white" />
+                </div>
+              </div>
+              <div id="splitCutoffBox" class="hidden space-y-1">
+                <label for="setHalfDayCutoffTime" class="block font-semibold text-slate-700">FN / AN Cutoff Time</label>
+                <input id="setHalfDayCutoffTime" type="time" value="13:00" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono bg-white" />
+                <p class="text-[10px] text-slate-600">IN after cutoff = <b>Half-Day (AN)</b> • OUT at/before cutoff = <b>Half-Day (FN)</b> • IN before &amp; OUT after = <b>Full Day</b>.</p>
               </div>
             </div>
 
@@ -1126,6 +1150,9 @@
     const DEFAULT_SETTINGS = {
       shopName: "Theiva Textile Shop",
       graceMinutes: 15,
+      lateFinePerMin: 0,
+      daySplitMode: "hours",
+      halfDayCutoffTime: "13:00",
       fullDayHours: 10,
       halfDayHours: 5,
       cooldownMinutes: 5,
@@ -1892,12 +1919,30 @@
         lateMinutes = inMs > cutoffMs ? Math.ceil((inMs - cutoffMs) / 60000) : 0;
       }
 
-      const isLate = lateMinutes > 0;
+      let isLate = lateMinutes > 0;
       let workMinutes = 0;
       const overtimeMinutes = 0; // V8: Auto-OT disabled — OT is 100% owner manual control
       let status = isLate ? "Late" : "Present";
 
-      if (outMs && outMs > inMs) {
+      const splitMode = state.settings.daySplitMode === "cutoff" ? "cutoff" : "hours";
+      if (splitMode === "cutoff") {
+        const cutoffStr = state.settings.halfDayCutoffTime || "13:00";
+        const splitMs = dateAndTimeInputToMs(dateStr, cutoffStr);
+        if (outMs && outMs > inMs) {
+          workMinutes = Math.round((outMs - inMs) / 60000);
+        }
+        if (splitMs) {
+          if (inMs > splitMs) {
+            // Afternoon (AN) Half-Day: do NOT charge morning late minutes or late fine
+            status = "Half-Day";
+            isLate = false;
+            lateMinutes = 0;
+          } else if (outMs && outMs > inMs && outMs <= splitMs) {
+            // Forenoon (FN) Half-Day
+            status = "Half-Day";
+          }
+        }
+      } else if (outMs && outMs > inMs) {
         workMinutes = Math.round((outMs - inMs) / 60000);
         const halfMins = toNum(state.settings.halfDayHours, 5) * 60;
         if (workMinutes < halfMins) {
@@ -2371,6 +2416,7 @@
 
       const totalPres = rows.reduce((s, r) => s + r.presentDays, 0);
       const totalHalf = rows.reduce((s, r) => s + r.halfDays, 0);
+      const totalLateFine = rows.reduce((s, r) => s + (r.lateFine || 0), 0);
       const totalPermCut = rows.reduce((s, r) => s + r.permDeduct, 0);
       const totalOtAmt = rows.reduce((s, r) => s + r.otAmount, 0);
 
@@ -2379,7 +2425,7 @@
         `${r.name} (${r.role})`,
         String(r.presentDays),
         String(r.halfDays),
-        `${r.lateDays}d/${r.lateMins}m`,
+        r.lateFine > 0 ? `${r.lateDays}d/${r.lateMins}m (-Rs.${r.lateFine})` : `${r.lateDays}d/${r.lateMins}m`,
         r.permHours > 0 ? (r.permDeduct > 0 ? `${r.permHours}h / -Rs.${r.permDeduct}` : `${r.permHours}h / Paid`) : "--",
         r.otHours > 0 || r.otAmount > 0 ? `${r.otHours}h/+Rs.${r.otAmount}` : "--",
         `Rs. ${r.estSalary.toLocaleString("en-IN")}`,
@@ -2391,7 +2437,7 @@
         "TOTAL",
         String(totalPres),
         String(totalHalf),
-        "",
+        totalLateFine > 0 ? `-Rs.${totalLateFine}` : "",
         totalPermCut > 0 ? `-Rs.${totalPermCut}` : "--",
         totalOtAmt > 0 ? `+Rs.${totalOtAmt}` : "--",
         `Rs. ${totalPayroll.toLocaleString("en-IN")}`,
@@ -2986,6 +3032,8 @@
         let otAmount = 0;
         let permHours = 0;
         let permDeduct = 0;
+        const lateFineRate = Math.max(0, toNum(state.settings.lateFinePerMin, 0));
+        let lateFine = 0;
 
         dateSet.forEach((ds) => {
           const dayMap = state.dailyLogs[ds];
@@ -2997,7 +3045,11 @@
             else presentDays++;
             if (log.isLate) {
               lateDays++;
-              lateMins += Number(log.lateMinutes || 0);
+              const lm = Number(log.lateMinutes || 0);
+              lateMins += lm;
+              if (lateFineRate > 0 && lm > 0) {
+                lateFine += Math.round(lm * lateFineRate);
+              }
             }
           }
           if (log.manualOt && (log.manualOt.hours > 0 || log.manualOt.amount > 0)) {
@@ -3017,9 +3069,10 @@
         otHours = Number(otHours.toFixed(2));
         otAmount = Math.round(otAmount);
         const dailyWage = toNum(w.dailyWage, 0);
+        lateFine = Math.round(lateFine);
         const estSalary = Math.max(
           0,
-          Math.round(presentDays * dailyWage + halfDays * (dailyWage * 0.5) + otAmount - permDeduct)
+          Math.round(presentDays * dailyWage + halfDays * (dailyWage * 0.5) + otAmount - permDeduct - lateFine)
         );
 
         return {
@@ -3032,6 +3085,7 @@
           lateMins,
           permHours,
           permDeduct,
+          lateFine,
           otHours,
           otAmount,
           estSalary
@@ -3088,13 +3142,24 @@
       lucide.createIcons();
     }
 
+    function updateDaySplitUi() {
+      const mode = document.getElementById("setDaySplitMode").value;
+      const isCutoff = mode === "cutoff";
+      document.getElementById("splitHoursBox").classList.toggle("hidden", isCutoff);
+      document.getElementById("splitCutoffBox").classList.toggle("hidden", !isCutoff);
+    }
+
     function renderSettingsForm() {
       document.getElementById("setShopName").value = state.settings.shopName;
       document.getElementById("setGraceMins").value = state.settings.graceMinutes;
+      document.getElementById("setLateFinePerMin").value = toNum(state.settings.lateFinePerMin, 0);
+      document.getElementById("setDaySplitMode").value = state.settings.daySplitMode === "cutoff" ? "cutoff" : "hours";
+      document.getElementById("setHalfDayCutoffTime").value = state.settings.halfDayCutoffTime || "13:00";
       document.getElementById("setFullDayHours").value = state.settings.fullDayHours;
       document.getElementById("setHalfDayHours").value = state.settings.halfDayHours;
       document.getElementById("setCooldownMins").value = state.settings.cooldownMinutes;
       document.getElementById("setAutoOpen").value = String(state.settings.autoOpenOnFirstScan !== false);
+      updateDaySplitUi();
     }
 
 
@@ -4088,7 +4153,7 @@
         if (!range) return;
         await renderMonthlyReport(false);
         const rows = computePeriodStats(range.dates);
-        const header = ["Period", "Name", "Role", "Daily Wage (INR)", "Present Days", "Half Days", "Late Days", "Total Late Mins", "Permission Hours", "Permission Deduction (INR)", "Manual OT Hours", "Manual OT Amount (INR)", "Estimated Salary (INR)", "Owner Remarks"];
+        const header = ["Period", "Name", "Role", "Daily Wage (INR)", "Present Days", "Half Days", "Late Days", "Total Late Mins", "Late Fine (INR)", "Permission Hours", "Permission Deduction (INR)", "Manual OT Hours", "Manual OT Amount (INR)", "Estimated Salary (INR)", "Owner Remarks"];
         const lines = [header.join(",")].concat(
           rows.map((r) => [
             `"${range.from} to ${range.to}"`,
@@ -4099,6 +4164,7 @@
             r.halfDays,
             r.lateDays,
             r.lateMins,
+            r.lateFine || 0,
             r.permHours,
             r.permDeduct,
             r.otHours,
@@ -4178,7 +4244,7 @@
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v23",
+          version: "v26",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
@@ -4409,6 +4475,7 @@
         showToast(`${worker.name} saved!`);
       });
 
+      document.getElementById("setDaySplitMode").addEventListener("change", updateDaySplitUi);
       document.getElementById("settingsForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const shopName = document.getElementById("setShopName").value.trim();
@@ -4422,9 +4489,15 @@
           showToast("Half Day hours must be less than Full Day hours.");
           return;
         }
+        const daySplitMode = document.getElementById("setDaySplitMode").value === "cutoff" ? "cutoff" : "hours";
+        const halfDayCutoffTime = document.getElementById("setHalfDayCutoffTime").value || "13:00";
+        const lateFinePerMin = Math.max(0, toNum(document.getElementById("setLateFinePerMin").value, 0));
         await saveSettingsToDb({
           shopName,
           graceMinutes: Math.max(0, toNum(document.getElementById("setGraceMins").value, 15)),
+          lateFinePerMin,
+          daySplitMode,
+          halfDayCutoffTime,
           fullDayHours,
           halfDayHours,
           cooldownMinutes: Math.max(0, toNum(document.getElementById("setCooldownMins").value, 5)),

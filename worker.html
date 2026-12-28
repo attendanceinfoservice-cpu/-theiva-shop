@@ -80,7 +80,7 @@
     </div>
 
     <!-- ==================== VIEW 1: WORKER LOGIN ==================== -->
-    <section id="workerLoginView" class="max-w-md mx-auto my-6">
+    <section id="workerLoginView" class="max-w-md mx-auto min-h-[calc(100dvh-110px)] flex flex-col justify-center py-6">
       <div class="glass-card rounded-2xl border border-white/40 shadow-xl p-6 space-y-5">
         <div class="text-center space-y-1.5">
           <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shadow-sm">
@@ -298,13 +298,14 @@
     let db = null;
     let deferredInstallPrompt = null;
     const WORKER_SESSION_KEY = "ts_worker_portal_session_v16";
-    const WORKER_CACHE_KEY = "ts_worker_ledger_cache_v23";
-    const WORKER_SYNC_QUOTA_KEY = "ts_worker_sync_quota_v23";
+    const WORKER_CACHE_KEY = "ts_worker_ledger_cache_v26";
+    const WORKER_SYNC_QUOTA_KEY = "ts_worker_sync_quota_v26";
     const MAX_DAILY_SYNCS = 10;
     const ECO_TTL_MS = 60 * 60 * 1000; // 60 min cache window + max 10 cloud syncs/day
 
     const wState = {
       shopName: "Theiva Textile Shop",
+      lateFinePerMin: 0,
       adminUsernames: ["owner", "superadmin"],
       worker: null, // { id, name, role, dailyWage, phone, loginId, loginPin }
       mode: "weekly",
@@ -486,6 +487,7 @@
           wState.fetchedAt = data.fetchedAt || {};
           wState.lastSyncedAt = toNum(data.lastSyncedAt, 0);
           wState.leaveRequests = Array.isArray(data.leaveRequests) ? data.leaveRequests : [];
+          if (data.lateFinePerMin != null) wState.lateFinePerMin = Math.max(0, toNum(data.lateFinePerMin, 0));
         }
       } catch (e) {}
     }
@@ -500,7 +502,8 @@
             logsByDate: wState.logsByDate,
             fetchedAt: wState.fetchedAt,
             lastSyncedAt: wState.lastSyncedAt,
-            leaveRequests: wState.leaveRequests
+            leaveRequests: wState.leaveRequests,
+            lateFinePerMin: wState.lateFinePerMin
           })
         );
       } catch (e) {}
@@ -517,6 +520,7 @@
         if (cfgDoc.exists) {
           const cfg = cfgDoc.data();
           wState.shopName = cfg.shopName || "Theiva Textile Shop";
+          wState.lateFinePerMin = Math.max(0, toNum(cfg.lateFinePerMin, 0));
           document.getElementById("wShopName").textContent = wState.shopName;
           const admins = ["owner", "superadmin"];
           if (cfg.ownerUsername) admins.push(String(cfg.ownerUsername).trim().toLowerCase());
@@ -791,11 +795,17 @@
               db.collection("settings").doc("shopConfig").get(),
               db.collection("workers").doc(wState.worker.id).get()
             ]);
-            if (cfgDoc.exists && cfgDoc.data().serviceStatus === "suspended") {
-              logoutWorker();
-              document.getElementById("workerLoginView").classList.add("hidden");
-              document.getElementById("workerSuspendedBox").classList.remove("hidden");
-              return;
+            if (cfgDoc.exists) {
+              const freshCfg = cfgDoc.data();
+              if (freshCfg.serviceStatus === "suspended") {
+                logoutWorker();
+                document.getElementById("workerLoginView").classList.add("hidden");
+                document.getElementById("workerSuspendedBox").classList.remove("hidden");
+                return;
+              }
+              wState.lateFinePerMin = Math.max(0, toNum(freshCfg.lateFinePerMin, 0));
+              wState.shopName = freshCfg.shopName || wState.shopName;
+              document.getElementById("wShopName").textContent = wState.shopName;
             }
             if (!wDoc.exists) {
               logoutWorker();
@@ -863,6 +873,8 @@
       let permDeduct = 0;
       let otHours = 0;
       let otAmount = 0;
+      let lateFineTotal = 0;
+      const lateFineRate = Math.max(0, toNum(wState.lateFinePerMin, 0));
 
       const rowsHtml = dates.map((ds) => {
         const isFuture = ds > todayStr;
@@ -872,6 +884,10 @@
         const ot = log && log.manualOt && (log.manualOt.hours > 0 || log.manualOt.amount > 0) ? log.manualOt : null;
 
         let dayBase = 0;
+        let dayPermCut = 0;
+        let dayOtAmt = 0;
+        let dayLateFine = 0;
+        const extras = [];
         let statusHtml = isFuture
           ? '<span class="text-slate-400 text-[10px]">Upcoming</span>'
           : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold text-[10px]">Absent</span>';
@@ -890,13 +906,17 @@
           }
           if (log.isLate) {
             lateDays++;
-            lateMins += Number(log.lateMinutes || 0);
+            const lm = Number(log.lateMinutes || 0);
+            lateMins += lm;
+            if (lateFineRate > 0 && lm > 0) {
+              dayLateFine = Math.round(lm * lateFineRate);
+              lateFineTotal += dayLateFine;
+              extras.push(`<span class="inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">Late (-₹${dayLateFine})</span>`);
+            }
           }
         }
 
-        let dayPermCut = 0;
-        let dayOtAmt = 0;
-        const extras = [];
+
 
         if (perm) {
           permHours += Number(perm.hours || 0);
@@ -916,7 +936,7 @@
           extras.push(`<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">OT ${escapeHtml(ot.hours || 0)}h (+₹${dayOtAmt})</span>`);
         }
 
-        const dayNet = Math.round(dayBase + dayOtAmt - dayPermCut);
+        const dayNet = Math.round(dayBase + dayOtAmt - dayPermCut - dayLateFine);
         const dayNetLabel = dayNet < 0 ? `-₹${Math.abs(dayNet).toLocaleString("en-IN")}` : `₹${dayNet.toLocaleString("en-IN")}`;
         const dayNetClass = dayNet > 0 ? "text-emerald-700" : dayNet < 0 ? "text-rose-700" : "text-slate-400";
         const timeTxt = hasIn ? `${formatTime12(log.inTime)} / ${log.outTime ? formatTime12(log.outTime) : "--"}` : "--";
@@ -937,20 +957,21 @@
       otHours = Number(otHours.toFixed(2));
       otAmount = Math.round(otAmount);
       const baseTotal = Math.round(presentDays * dailyWage + halfDays * dailyWage * 0.5);
-      const netSalary = Math.max(0, Math.round(baseTotal + otAmount - permDeduct));
+      lateFineTotal = Math.round(lateFineTotal);
+      const netSalary = Math.max(0, Math.round(baseTotal + otAmount - permDeduct - lateFineTotal));
 
       document.getElementById("wlNetSalary").textContent = `₹${netSalary.toLocaleString("en-IN")}`;
       document.getElementById("wlKpiPresent").textContent = `${presentDays} P / ${halfDays} H`;
-      document.getElementById("wlKpiLate").textContent = `${lateDays}d / ${lateMins}m`;
+      document.getElementById("wlKpiLate").textContent = lateFineTotal > 0 ? `${lateDays}d / ${lateMins}m (-₹${lateFineTotal})` : `${lateDays}d / ${lateMins}m`;
       document.getElementById("wlKpiPerm").textContent = permHours > 0 ? (permDeduct > 0 ? `${permHours}h (-₹${permDeduct})` : `${permHours}h (Paid)`) : "0h";
       document.getElementById("wlKpiOt").textContent = `${otHours}h (+₹${otAmount})`;
-      document.getElementById("wlFormulaLine").textContent = `Base: ₹${baseTotal.toLocaleString("en-IN")} + OT: ₹${otAmount.toLocaleString("en-IN")} − Perm Cut: ₹${permDeduct.toLocaleString("en-IN")} = Net ₹${netSalary.toLocaleString("en-IN")}`;
+      document.getElementById("wlFormulaLine").textContent = `Base: ₹${baseTotal.toLocaleString("en-IN")} + OT: ₹${otAmount.toLocaleString("en-IN")} − Perm Cut: ₹${permDeduct.toLocaleString("en-IN")}${lateFineTotal > 0 ? ` − Late Fine: ₹${lateFineTotal.toLocaleString("en-IN")}` : ""} = Net ₹${netSalary.toLocaleString("en-IN")}`;
 
       document.getElementById("wlLedgerTbody").innerHTML = rowsHtml;
       document.getElementById("wlLedgerTfoot").innerHTML = `
         <tr>
           <td colspan="3" class="py-3 px-3">TOTAL (${presentDays} Present, ${halfDays} Half)</td>
-          <td class="py-3 px-3 font-mono text-[11px]">${otAmount > 0 ? `+₹${otAmount} OT` : ""}${permDeduct > 0 ? ` -₹${permDeduct} Cut` : ""}</td>
+          <td class="py-3 px-3 font-mono text-[11px]">${otAmount > 0 ? `+₹${otAmount} OT` : ""}${permDeduct > 0 ? ` -₹${permDeduct} Cut` : ""}${lateFineTotal > 0 ? ` -₹${lateFineTotal} Late` : ""}</td>
           <td class="py-3 px-3 text-right font-mono text-sm">₹${netSalary.toLocaleString("en-IN")}</td>
         </tr>
       `;
