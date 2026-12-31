@@ -13,6 +13,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
@@ -1143,8 +1144,11 @@
     };
 
     let db = null;
+    let auth = null;
     let firebaseLive = false;
     let deferredInstallPrompt = null;
+    const SUPER_ADMIN_AUTH_EMAIL = "attendance.info.service@gmail.com";
+    const OWNER_AUTH_EMAIL = "owner@theivashop.app";
 
     // ==================== 2. APP STATE ====================
     const DEFAULT_SETTINGS = {
@@ -1158,9 +1162,9 @@
       cooldownMinutes: 5,
       autoOpenOnFirstScan: true,
       ownerUsername: "owner",
-      ownerPassword: "1234",
+      ownerPassword: "",
       superAdminUsername: "superadmin",
-      superAdminPassword: "attendance1234#",
+      superAdminPassword: "",
       serviceStatus: "active",
       serviceProviderContact: "Service Provider"
     };
@@ -1623,6 +1627,7 @@ async function syncPublicShopConfig(s) {
         }
         if (!db) {
           db = firebase.firestore();
+        if (firebase.auth) auth = firebase.auth();
           try {
             await db.enablePersistence({ synchronizeTabs: true });
           } catch (err) {}
@@ -2727,6 +2732,7 @@ async function syncPublicShopConfig(s) {
         document.getElementById("kioskSuspendedDetail").textContent = `To reactivate this Attendance System, please contact: ${contact}`;
         if (state.loggedInRole === "owner") {
           state.loggedInRole = null;
+        if (auth && auth.currentUser) { auth.signOut().catch(() => {}); }
           document.getElementById("adminContent").classList.add("hidden");
           document.getElementById("adminLockBox").classList.remove("hidden");
         }
@@ -3369,7 +3375,7 @@ async function syncPublicShopConfig(s) {
       document.getElementById("btnToggleSupOwnerPass").textContent = "Show";
       document.getElementById("supAdminUser").value = state.settings.superAdminUsername || "superadmin";
       const ap = document.getElementById("supAdminPass");
-      ap.value = state.settings.superAdminPassword || "attendance1234#";
+      ap.value = state.settings.superAdminPassword || "";
       ap.type = "password";
       document.getElementById("btnToggleSupAdminPass").textContent = "Show";
       document.getElementById("supQuickOwnerPass").value = "";
@@ -3495,37 +3501,75 @@ async function syncPublicShopConfig(s) {
       document.getElementById("loginRoleOwnerBtn").addEventListener("click", () => setLoginRoleTab("owner"));
       document.getElementById("loginRoleSuperBtn").addEventListener("click", () => setLoginRoleTab("superadmin"));
 
-      document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
+      document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const user = document.getElementById("loginUsername").value.trim().toLowerCase();
-        const pass = document.getElementById("loginPassword").value.trim();
+        const rawUser = document.getElementById("loginUsername").value.trim().toLowerCase();
+        const pass = document.getElementById("loginPassword").value;
         const errEl = document.getElementById("adminPinError");
 
-        const isSuper =
-          user === String(state.settings.superAdminUsername || "superadmin").toLowerCase() &&
-          pass === String(state.settings.superAdminPassword || "attendance1234#");
+        if (!rawUser || !pass) {
+          errEl.textContent = "Enter username/email and password.";
+          errEl.classList.remove("hidden");
+          return;
+        }
 
-        const isOwner =
-          user === String(state.settings.ownerUsername || "owner").toLowerCase() &&
-          pass === String(state.settings.ownerPassword || "1234");
-
-        if (isSuper) {
-          state.loggedInRole = "superadmin";
-        } else if (isOwner) {
-          if (state.settings.serviceStatus === "suspended") {
-            errEl.textContent = "Service suspended. Please contact Super Admin.";
+        // Map friendly usernames to Firebase Auth emails
+        let resolvedEmail = rawUser;
+        if (!rawUser.includes("@")) {
+          if (rawUser === String(state.settings.superAdminUsername || "superadmin").toLowerCase()) {
+            resolvedEmail = SUPER_ADMIN_AUTH_EMAIL;
+          } else if (rawUser === String(state.settings.ownerUsername || "owner").toLowerCase()) {
+            resolvedEmail = OWNER_AUTH_EMAIL;
+          } else {
+            errEl.textContent = "Invalid username. Use owner, superadmin, or your Firebase email.";
             errEl.classList.remove("hidden");
             return;
           }
-          state.loggedInRole = "owner";
-        } else {
-          errEl.textContent = "Invalid username or password.";
+        }
+
+        if (!auth) {
+          errEl.textContent = "Firebase Auth unavailable. Check internet connection.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        errEl.classList.add("hidden");
+        try {
+          const cred = await auth.signInWithEmailAndPassword(resolvedEmail, pass);
+          const email = ((cred.user && cred.user.email) || "").toLowerCase();
+          if (email === SUPER_ADMIN_AUTH_EMAIL) {
+            state.loggedInRole = "superadmin";
+          } else if (email === OWNER_AUTH_EMAIL) {
+            if (state.settings.serviceStatus === "suspended") {
+              await auth.signOut();
+              errEl.textContent = "Service suspended. Please contact Super Admin.";
+              errEl.classList.remove("hidden");
+              return;
+            }
+            state.loggedInRole = "owner";
+          } else {
+            await auth.signOut();
+            errEl.textContent = "This email is not authorized for Admin access.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+        } catch (authErr) {
+          let msg = authErr.message || "Login failed.";
+          if (authErr.code === "auth/invalid-credential" || authErr.code === "auth/wrong-password" || authErr.code === "auth/user-not-found") {
+            msg = "Invalid username or password (Firebase Auth).";
+          } else if (authErr.code === "auth/operation-not-allowed") {
+            msg = "Enable Email/Password sign-in in Firebase Console -> Security -> Authentication.";
+          }
+          errEl.textContent = msg;
           errEl.classList.remove("hidden");
           return;
         }
 
         document.getElementById("loginPassword").value = "";
         errEl.classList.add("hidden");
+        if (typeof initFirebase === "function") {
+          try { await initFirebase(true); } catch (syncErr) {}
+        }
         document.getElementById("adminLockBox").classList.add("hidden");
         document.getElementById("adminContent").classList.remove("hidden");
 
@@ -3548,6 +3592,7 @@ async function syncPublicShopConfig(s) {
 
       document.getElementById("adminLockBtn").addEventListener("click", () => {
         state.loggedInRole = null;
+        if (auth && auth.currentUser) { auth.signOut().catch(() => {}); }
         state.leaveRequests = [];
         state.leavesFetchedAt = 0;
         updateLeavePendingBadge();
@@ -4240,9 +4285,9 @@ async function syncPublicShopConfig(s) {
           serviceStatus: document.getElementById("supServiceStatus").value,
           serviceProviderContact: document.getElementById("supProviderContact").value.trim() || "Service Provider",
           ownerUsername: document.getElementById("supOwnerUser").value.trim() || "owner",
-          ownerPassword: document.getElementById("supOwnerPass").value.trim() || "1234",
+          ownerPassword: document.getElementById("supOwnerPass").value.trim(),
           superAdminUsername: document.getElementById("supAdminUser").value.trim() || "superadmin",
-          superAdminPassword: document.getElementById("supAdminPass").value.trim() || "attendance1234#"
+          superAdminPassword: document.getElementById("supAdminPass").value.trim() || ""
         });
         showToast("Super Admin settings saved!");
       });
@@ -4277,8 +4322,8 @@ async function syncPublicShopConfig(s) {
       document.getElementById("btnResetOwnerPassDefault").addEventListener("click", async () => {
         if (state.loggedInRole !== "superadmin") return;
         if (!window.confirm("Reset Shop Owner password back to default (1234)?")) return;
-        await saveSettingsToDb({ ownerPassword: "1234" });
-        document.getElementById("supOwnerPass").value = "1234";
+        await saveSettingsToDb({ ownerPassword: "" });
+        document.getElementById("supOwnerPass").value = "";
         document.getElementById("supQuickOwnerPass").value = "";
         showToast("Shop Owner password reset to 1234!");
       });
@@ -4292,7 +4337,7 @@ async function syncPublicShopConfig(s) {
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v28",
+          version: "v30",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
