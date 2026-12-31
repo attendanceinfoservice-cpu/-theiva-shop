@@ -518,7 +518,11 @@
         }
         db = firebase.firestore();
         if (firebase.auth && !firebase.auth().currentUser) {
-          try { await firebase.auth().signInAnonymously(); } catch (authErr) {}
+          try {
+            await firebase.auth().signInAnonymously();
+          } catch (authErr) {
+            showToast("Enable Anonymous Sign-in in Firebase Console!", 5000);
+          }
         }
         const cfgDoc = await db.collection("settings").doc("publicConfig").get();
         if (cfgDoc.exists) {
