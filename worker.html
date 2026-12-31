@@ -13,6 +13,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body {
@@ -516,8 +517,10 @@
           firebase.initializeApp(firebaseConfig);
         }
         db = firebase.firestore();
-        let cfgDoc = await db.collection("settings").doc("publicConfig").get();
-        if (!cfgDoc.exists) cfgDoc = await db.collection("settings").doc("shopConfig").get();
+        if (firebase.auth && !firebase.auth().currentUser) {
+          try { await firebase.auth().signInAnonymously(); } catch (authErr) {}
+        }
+        const cfgDoc = await db.collection("settings").doc("publicConfig").get();
         if (cfgDoc.exists) {
           const cfg = cfgDoc.data();
           wState.shopName = cfg.shopName || "Theiva Textile Shop";
@@ -793,7 +796,7 @@
         try {
           if (trigger === "manual") {
             const [cfgDoc, wDoc] = await Promise.all([
-              db.collection("settings").doc("publicConfig").get().then(d => d.exists ? d : db.collection("settings").doc("shopConfig").get()),
+              db.collection("settings").doc("publicConfig").get(),
               db.collection("workers").doc(wState.worker.id).get()
             ]);
             if (cfgDoc.exists) {
