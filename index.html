@@ -7,8 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Theiva Attendance" />
-  <title>Theiva Shop Attendance v33 — Secure Auth & Kiosk Edition</title>
+  <title>Theiva Shop Attendance v35 — Kiosk PWA Install Edition</title>
   <link rel="manifest" href="./manifest.json" />
+  <script>
+    if ((new URLSearchParams(window.location.search).get("mode") || "").toLowerCase() === "kiosk") {
+      const m = document.querySelector('link[rel="manifest"]');
+      if (m) m.setAttribute("href", "./manifest-kiosk.json");
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -61,12 +67,12 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerShopName" class="text-sm sm:text-base font-bold truncate leading-tight">Theiva Textile Shop</h1>
-            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v33</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-800 text-indigo-200 text-[10px] font-mono font-bold shrink-0">v35</span>
           </div>
-          <div class="flex items-center gap-2 text-[11px] text-indigo-200">
+          <div class="flex items-center gap-1.5 text-[11px] text-indigo-200 whitespace-nowrap">
             <span id="liveClock" class="font-mono font-semibold text-amber-300">--:--:--</span>
-            <span>•</span>
-            <span id="dbStatusBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-medium">
+            <span class="hidden sm:inline">•</span>
+            <span id="dbStatusBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-medium shrink-0">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
               Connecting...
             </span>
@@ -79,9 +85,9 @@
         <button id="btnHeaderSync" type="button" class="p-2 rounded-xl bg-indigo-900/80 hover:bg-indigo-800 text-indigo-200 hover:text-white transition" title="Sync Firebase Now (Eco-Sync)">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
         </button>
-        <button id="btnInstallApp" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition flex items-center gap-1 shadow-sm">
+        <button id="btnInstallApp" type="button" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition flex items-center gap-1 shadow-sm shrink-0" title="Install App">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Install App</span>
+          <span class="hidden sm:inline">Install App</span>
         </button>
 
         <nav id="mainNavBar" class="flex items-center gap-1 bg-indigo-900/70 p-1 rounded-xl">
@@ -1158,6 +1164,16 @@
     function isCurrentAuthKiosk() {
       return getCurrentAuthEmail() === KIOSK_AUTH_EMAIL;
     }
+    function enforceKioskLockUi() {
+      if (!state.isKioskLockedUrl) return;
+      ["navAdmin", "navSettings", "btnGoAdminEnroll"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add("hidden");
+          el.style.display = "none";
+        }
+      });
+    }
     let deferredInstallPrompt = null;
     const SUPER_ADMIN_AUTH_EMAIL = "attendance.info.service@gmail.com";
     const OWNER_AUTH_EMAIL = "owner@theivashop.app";
@@ -1729,7 +1745,11 @@ async function syncPublicShopConfig(s) {
         updateSyncTimestampUi();
         renderAll();
       } catch (err) {
-        setDbBadge(false, "Firebase Firestore unavailable — running in Local Mode.");
+        if ((!auth || !auth.currentUser) && err && err.code === "permission-denied") {
+          setDbBadge(false, "Sign in via Admin or ?mode=kiosk to sync with Cloud.");
+        } else {
+          setDbBadge(false, "Firebase Firestore unavailable — running in Local Mode.");
+        }
         renderAll();
       } finally {
         isSyncingNow = false;
@@ -2760,9 +2780,7 @@ async function syncPublicShopConfig(s) {
       document.getElementById("todayDateLabel").textContent = getTodayStr();
 
       if (state.isKioskLockedUrl) {
-        document.getElementById("navAdmin").classList.add("hidden");
-        document.getElementById("navSettings").classList.add("hidden");
-        document.getElementById("btnGoAdminEnroll").classList.add("hidden");
+        enforceKioskLockUi();
         if (auth && authStateReady && !auth.currentUser) {
           document.getElementById("kioskAuthModal").classList.remove("hidden");
         } else if (auth && auth.currentUser) {
@@ -3432,6 +3450,9 @@ async function syncPublicShopConfig(s) {
 
     // ==================== 10. NAVIGATION & MODALS ====================
     function switchView(viewName) {
+      if (state.isKioskLockedUrl && viewName !== "viewKiosk") {
+        viewName = "viewKiosk";
+      }
       state.activeView = viewName;
       ["viewKiosk", "viewAdmin", "viewSettings"].forEach((id) => document.getElementById(id).classList.add("hidden"));
       document.getElementById(viewName).classList.remove("hidden");
@@ -3442,6 +3463,7 @@ async function syncPublicShopConfig(s) {
       });
       const activeBtn = document.getElementById(navMap[viewName]);
       activeBtn.className = "nav-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-white text-indigo-950 shadow-sm";
+      enforceKioskLockUi();
 
       if (viewName === "viewKiosk") {
         requestKioskWakeLock();
@@ -4411,7 +4433,7 @@ async function syncPublicShopConfig(s) {
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v33",
+          version: "v35",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
@@ -4721,7 +4743,8 @@ async function syncPublicShopConfig(s) {
 
     window.addEventListener("DOMContentLoaded", () => {
       const params = new URLSearchParams(window.location.search);
-      state.isKioskLockedUrl = params.get("mode") === "kiosk";
+      state.isKioskLockedUrl = (params.get("mode") || "").toLowerCase() === "kiosk";
+      enforceKioskLockUi();
       loadLocalCache();
       setupPwa();
       setTimeout(() => {

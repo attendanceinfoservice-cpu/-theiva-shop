@@ -1,11 +1,12 @@
-// Theiva Textile Shop Attendance & Staff Ledger PWA — Service Worker (v33 Auto-Update)
-const CACHE_NAME = "theiva-attendance-v33";
+// Theiva Textile Shop Attendance & Staff Ledger PWA — Service Worker (v35 Auto-Update)
+const CACHE_NAME = "theiva-attendance-v35";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./worker.html",
   "./manifest.json",
   "./manifest-worker.json",
+  "./manifest-kiosk.json",
   "./bg-shop.jpg",
   "./icon-192.png",
   "./icon-512.png",
