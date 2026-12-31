@@ -1364,10 +1364,47 @@
       }
     }
 
+async function syncPublicShopConfig(s) {
+      if (!db || !firebaseLive || !s) return;
+      try {
+        await db.collection("settings").doc("publicConfig").set({
+          shopName: s.shopName || "Theiva Textile Shop",
+          lateFinePerMin: Number(s.lateFinePerMin) || 0,
+          serviceStatus: s.serviceStatus || "active",
+          openTime: s.openTime || "",
+          closeTime: s.closeTime || "",
+          ownerUsername: s.ownerUsername || "owner",
+          superAdminUsername: s.superAdminUsername || "superadmin",
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+    
     function safeStorageSet(key, val) {
       try {
         localStorage.setItem(key, JSON.stringify(val));
-      } catch (e) {}
+      } catch (e) {
+        // Free space by stripping selfie thumbnails from cached dailyLogs before retrying
+        try {
+          const cached = JSON.parse(localStorage.getItem("ts_dailyLogs_v9") || "{}");
+          let freed = false;
+          Object.keys(cached).forEach((dt) => {
+            const logs = cached[dt] || {};
+            Object.keys(logs).forEach((wid) => {
+              if (logs[wid] && logs[wid].selfie) {
+                delete logs[wid].selfie;
+                freed = true;
+              }
+            });
+          });
+          if (freed) {
+            localStorage.setItem("ts_dailyLogs_v9", JSON.stringify(cached));
+            localStorage.setItem(key, JSON.stringify(val));
+            return;
+          }
+        } catch (err2) {}
+        if (typeof console !== "undefined") console.warn("localStorage quota warning:", key, e);
+      }
     }
 
     let toastTimer = null;
@@ -1624,6 +1661,7 @@
           state.settings = { ...DEFAULT_SETTINGS, ...settingsDoc.data() };
         } else {
           await db.collection("settings").doc("shopConfig").set(state.settings);
+          await syncPublicShopConfig(state.settings);
         }
 
         const list = [];
@@ -1740,6 +1778,13 @@
       if (firebaseLive && db) {
         try {
           await db.collection("workers").doc(workerId).delete();
+          // Also remove pending leaveRequests for deleted worker (past attendance stays intact)
+          try {
+            const lrSnap = await db.collection("leaveRequests").where("workerId", "==", workerId).where("status", "==", "pending").get();
+            const batch = db.batch();
+            lrSnap.forEach((doc) => batch.delete(doc.ref));
+            if (!lrSnap.empty) await batch.commit();
+          } catch (lrErr) {}
         } catch (e) {
           queueOfflineWrite({ type: "worker_del", id: workerId });
         }
@@ -1793,6 +1838,7 @@
       if (firebaseLive && db) {
         try {
           await db.collection("settings").doc("shopConfig").set(state.settings);
+          await syncPublicShopConfig(state.settings);
         } catch (e) {
           queueOfflineWrite({ type: "settings_set", data: state.settings });
         }
@@ -3178,7 +3224,7 @@
     }
 
     async function loadLeaveRequestsFromCloud(force = false) {
-      if (!db || !state.cloudConnected) return;
+      if (!db || !firebaseLive) return;
       const now = Date.now();
       if (!force && state.leavesFetchedAt && now - state.leavesFetchedAt < 5 * 60 * 1000) {
         updateLeavePendingBadge();
@@ -3201,7 +3247,7 @@
     }
 
     async function decideLeaveRequest(reqId, decision, note) {
-      if (!db || !state.cloudConnected) {
+      if (!db || !firebaseLive) {
         showToast("Cloud connection required to update leave request.");
         return;
       }
@@ -3225,7 +3271,7 @@
     }
 
     async function deleteLeaveRequestAdmin(reqId) {
-      if (!db || !state.cloudConnected) return;
+      if (!db || !firebaseLive) return;
       if (!window.confirm("Delete this leave request record?")) return;
       try {
         await db.collection("leaveRequests").doc(reqId).delete();
@@ -4159,8 +4205,8 @@
         const lines = [header.join(",")].concat(
           rows.map((r) => [
             `"${range.from} to ${range.to}"`,
-            `"${String(r.name || "").replace(/"/g, '""')}"`,
-            `"${String(r.role || "").replace(/"/g, '""')}"`,
+            `"${(/^[=+\-@\t\r]/.test(String(r.name || "")) ? "'" : "") + String(r.name || "").replace(/"/g, '""')}"`,
+            `"${(/^[=+\-@\t\r]/.test(String(r.role || "")) ? "'" : "") + String(r.role || "").replace(/"/g, '""')}"`,
             r.dailyWage,
             r.presentDays,
             r.halfDays,
@@ -4246,12 +4292,13 @@
 
       document.getElementById("btnDownloadJsonBackup").addEventListener("click", () => {
         const payload = {
-          version: "v27",
+          version: "v28",
           exportedAt: new Date().toISOString(),
           settings: state.settings,
           workers: state.workers,
           dailySessions: state.dailySessions,
-          dailyLogs: state.dailyLogs
+          dailyLogs: state.dailyLogs,
+          leaveRequests: state.leaveRequests || []
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);

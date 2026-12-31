@@ -516,7 +516,8 @@
           firebase.initializeApp(firebaseConfig);
         }
         db = firebase.firestore();
-        const cfgDoc = await db.collection("settings").doc("shopConfig").get();
+        let cfgDoc = await db.collection("settings").doc("publicConfig").get();
+        if (!cfgDoc.exists) cfgDoc = await db.collection("settings").doc("shopConfig").get();
         if (cfgDoc.exists) {
           const cfg = cfgDoc.data();
           wState.shopName = cfg.shopName || "Theiva Textile Shop";
@@ -792,7 +793,7 @@
         try {
           if (trigger === "manual") {
             const [cfgDoc, wDoc] = await Promise.all([
-              db.collection("settings").doc("shopConfig").get(),
+              db.collection("settings").doc("publicConfig").get().then(d => d.exists ? d : db.collection("settings").doc("shopConfig").get()),
               db.collection("workers").doc(wState.worker.id).get()
             ]);
             if (cfgDoc.exists) {
